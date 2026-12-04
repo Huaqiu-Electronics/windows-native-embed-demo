@@ -1,0 +1,43 @@
+# electron-builder configuration for the demo shell.
+#
+# Two things here are deliberate and load-bearing:
+#
+#  * asar is off. The renderer is served through the custom `app://` protocol,
+#    which hands a file:// URL to net.fetch(); that path cannot read inside an
+#    asar archive.
+#  * the Qt executable and the Node-API addon are shipped as extra resources, in
+#    exactly the layout main/paths.ts looks for when app.isPackaged is true:
+#    <resources>/native/win32_host.node and <resources>/qt-demo/qt-demo.exe.
+#
+# No signing: the demo is meant to run from a folder, not to be distributed.
+
+appId: com.windows-native-embed-demo.shell
+productName: Native Embed Demo
+copyright: Demo project
+
+directories:
+  output: ../../artifacts/packaged
+  buildResources: build
+
+asar: false
+npmRebuild: false
+buildDependenciesFromSource: false
+
+files:
+  - dist/**/*
+  - package.json
+  - '!**/*.map'
+
+extraResources:
+  - from: ../../packages/win32-host/build/Release/win32_host.node
+    to: native/win32_host.node
+  - from: ../../artifacts/qt-runtime
+    to: qt-demo
+    filter:
+      - '**/*'
+
+win:
+  target:
+    - dir
+  signAndEditExecutable: false
+  artifactName: ${productName}-${version}-${arch}.${ext}

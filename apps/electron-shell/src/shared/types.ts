@@ -1,0 +1,133 @@
+// Types shared by the Electron main process, the preload bridge and the React
+// renderer. Keeping one definition avoids the usual IPC type drift.
+
+export type LifecycleState =
+  | 'STOPPED'
+  | 'STARTING'
+  | 'READY'
+  | 'ATTACHING'
+  | 'ATTACHED'
+  | 'DETACHING'
+  | 'EXITED'
+  | 'ERROR';
+
+export type TabId = 'home' | 'qt' | 'another';
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface WorkspaceBounds extends Rect {
+  devicePixelRatio: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export type LogSource = 'electron' | 'native' | 'qt' | 'ui';
+export type LogLevel = 'info' | 'warn' | 'error';
+
+export interface LogEntry {
+  id: number;
+  at: string;
+  level: LogLevel;
+  source: LogSource;
+  message: string;
+}
+
+export interface NativeOperationResult {
+  ok: boolean;
+  operation: string;
+  message: string;
+  at: string;
+}
+
+export interface DemoSnapshot {
+  state: LifecycleState;
+  previousState: LifecycleState | null;
+  pid: number | null;
+  qtHwnd: string | null;
+  hostHwnd: string | null;
+  attached: boolean;
+  hostVisible: boolean;
+  workspace: WorkspaceBounds | null;
+  dpi: number | null;
+  scaleFactor: number | null;
+  devicePixelRatio: number | null;
+  dprMatchesHost: boolean | null;
+  hostClientSize: Size | null;
+  childClientSize: Size | null;
+  hostAwareness: string | null;
+  qtAwareness: string | null;
+  lastNativeResult: NativeOperationResult | null;
+  lastQtEvent: string | null;
+  activeTab: TabId;
+  addonPath: string | null;
+  qtExecutable: string | null;
+  log: LogEntry[];
+  error: string | null;
+}
+
+export interface HostInitResult {
+  hostHwnd: string;
+  dpi: number;
+  scaleFactor: number;
+  dprMatchesHost: boolean;
+}
+
+export type RendererCommand =
+  | { type: 'select-tab'; tab: TabId }
+  | { type: 'notify'; message: string };
+
+export interface EmbedApi {
+  getSnapshot(): Promise<DemoSnapshot>;
+  initHost(bounds: WorkspaceBounds): Promise<HostInitResult>;
+  setBounds(bounds: WorkspaceBounds): Promise<void>;
+  launch(): Promise<DemoSnapshot>;
+  attach(): Promise<DemoSnapshot>;
+  detach(): Promise<DemoSnapshot>;
+  show(): Promise<DemoSnapshot>;
+  hide(): Promise<DemoSnapshot>;
+  focus(): Promise<DemoSnapshot>;
+  restart(): Promise<DemoSnapshot>;
+  terminate(): Promise<DemoSnapshot>;
+  ping(): Promise<DemoSnapshot>;
+  setActiveTab(tab: TabId): Promise<void>;
+  minimize(): Promise<void>;
+  maximize(): Promise<void>;
+  close(): Promise<void>;
+  onSnapshot(listener: (snapshot: DemoSnapshot) => void): () => void;
+  onCommand(listener: (command: RendererCommand) => void): () => void;
+}
+
+export const IPC = {
+  getSnapshot: 'demo:get-snapshot',
+  initHost: 'demo:init-host',
+  setBounds: 'demo:set-bounds',
+  launch: 'demo:launch',
+  attach: 'demo:attach',
+  detach: 'demo:detach',
+  show: 'demo:show',
+  hide: 'demo:hide',
+  focus: 'demo:focus',
+  restart: 'demo:restart',
+  terminate: 'demo:terminate',
+  ping: 'demo:ping',
+  setActiveTab: 'demo:set-active-tab',
+  windowMinimize: 'window:minimize',
+  windowMaximize: 'window:maximize',
+  windowClose: 'window:close',
+  snapshot: 'demo:snapshot',
+  command: 'demo:command',
+} as const;
+
+declare global {
+  interface Window {
+    embedApi: EmbedApi;
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "generatedAt": "2026-12-04T12:21:46.4744333+08:00",
+  "limitation": "No physical second monitor and no OS-level scaling above 100% on this machine.",
+  "results": [
+    {
+      "scale": 1.0,
+      "rendererDevicePixelRatio": 1,
+      "hostScaleFactor": 1,
+      "hostDpi": 96,
+      "childClient": "1250x517",
+      "hostClient": "1250x517",
+      "workspaceCss": "1250x517",
+      "geometryMatches": true,
+      "ok": true,
+      "screenshot": "artifacts/screenshots/dpi-100.png"
+    },
+    {
+      "scale": 1.25,
+      "rendererDevicePixelRatio": 1.25,
+      "hostScaleFactor": 1,
+      "hostDpi": 96,
+      "childClient": "1250x486",
+      "hostClient": "1250x486",
+      "workspaceCss": "1250x486",
+      "geometryMatches": true,
+      "ok": true,
+      "screenshot": "artifacts/screenshots/dpi-125.png"
+    },
+    {
+      "scale": 1.5,
+      "rendererDevicePixelRatio": 1.5,
+      "hostScaleFactor": 1,
+      "hostDpi": 96,
+      "childClient": "1251x347",
+      "hostClient": "1251x347",
+      "workspaceCss": "1251x347",
+      "geometryMatches": true,
+      "ok": true,
+      "screenshot": "artifacts/screenshots/dpi-150.png"
+    },
+    {
+      "scale": 2.0,
+      "rendererDevicePixelRatio": 2,
+      "hostScaleFactor": 1,
+      "hostDpi": 96,
+      "childClient": "930x141",
+      "hostClient": "930x141",
+      "workspaceCss": "930x141",
+      "geometryMatches": true,
+      "ok": true,
+      "screenshot": "artifacts/screenshots/dpi-200.png"
+    }
+  ],
+  "method": "Chromium --force-device-scale-factor on a single 96 DPI display"
+}

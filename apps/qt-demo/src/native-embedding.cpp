@@ -1,0 +1,406 @@
+// native-embedding.cpp
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <windows.h>
+
+#include "native-embedding.h"
+
+#include "control-channel.h"
+
+#include <QWidget>
+#include <QTimer>
+#include <QWindow>
+
+
+#include <cstdio>
+
+namespace {
+
+constexpr const char* kEmbedLogPrefix = "[qt-demo:native] ";
+
+void LogToStderr(const QString& message) {
+  const QByteArray utf8 = message.toUtf8();
+  HANDLE err = ::GetStdHandle(STD_ERROR_HANDLE);
+  if (err != nullptr && err != INVALID_HANDLE_VALUE) {
+    DWORD written = 0;
+    ::WriteFile(err, kEmbedLogPrefix, static_cast<DWORD>(strlen(kEmbedLogPrefix)),
+                &written, nullptr);
+    ::WriteFile(err, utf8.constData(), static_cast<DWORD>(utf8.size()), &written,
+                nullptr);
+    const char newline = '\n';
+    ::WriteFile(err, &newline, 1, &written, nullptr);
+  }
+  OutputDebugStringA(kEmbedLogPrefix);
+  OutputDebugStringA(utf8.constData());
+  OutputDebugStringA("\n");
+}
+
+QString LastErrorText(DWORD code) {
+  wchar_t buffer[512] = {0};
+  const DWORD length = ::FormatMessageW(
+      FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code,
+      MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), buffer,
+      static_cast<DWORD>(std::size(buffer)), nullptr);
+  QString text;
+  if (length > 0) {
+    text = QString::fromWCharArray(buffer, static_cast<int>(length)).trimmed();
+  }
+  if (text.isEmpty()) {
+    text = QStringLiteral("unknown error");
+  }
+  return QStringLiteral("%1 (Win32 %2)").arg(text).arg(code);
+}
+
+// SetWindowLongPtrW returns the previous value, so a return of 0 is ambiguous:
+// it may mean "previous value was 0" or "the call failed". The documented way to
+// tell them apart is to clear the thread's last error first and check it after.
+bool SetStyleChecked(HWND hwnd, int index, LONG_PTR value, const char* label,
+                     QString* error) {
+  ::SetLastError(ERROR_SUCCESS);
+  const LONG_PTR previous = ::SetWindowLongPtrW(hwnd, index, value);
+  const DWORD code = ::GetLastError();
+  if (previous == 0 && code != ERROR_SUCCESS) {
+    if (error != nullptr) {
+      *error = QStringLiteral("%1 failed: %2").arg(QLatin1String(label),
+                                                   LastErrorText(code));
+    }
+    return false;
+  }
+  return true;
+}
+
+QString Hex(qintptr value) {
+  return QStringLiteral("0x%1").arg(static_cast<qulonglong>(value), 8, 16,
+                                    QLatin1Char('0'));
+}
+
+}  // namespace
+
+NativeEmbedding::NativeEmbedding(QWidget* window) : window_(window) {
+  // While embedded, the shell can hide and show the host window at any time (a
+  // tab switch, for example). That is invisible to Qt -- the child's own show
+  // state never changes -- but Windows drops the child's surface, so the app has
+  // to notice the host coming back and repaint itself.
+  visibilityTimer_ = new QTimer(window_);
+  visibilityTimer_->setInterval(250);
+  QObject::connect(visibilityTimer_, &QTimer::timeout, window_,
+                   [this]() { watchHostVisibility(); });
+}
+
+void NativeEmbedding::watchHostVisibility() {
+  if (!attached_ || window_ == nullptr || host_ == 0) {
+    return;
+  }
+  const HWND host = reinterpret_cast<HWND>(host_);
+  if (!::IsWindow(host)) {
+    return;
+  }
+  const bool visible = ::IsWindowVisible(host) != FALSE;
+  if (visible && !hostVisible_) {
+    forceFullRepaint();
+  }
+  hostVisible_ = visible;
+}
+
+quintptr NativeEmbedding::windowHandle() const {
+  if (window_ == nullptr) {
+    return 0;
+  }
+  return static_cast<quintptr>(window_->winId());
+}
+
+QString NativeEmbedding::styleSummary() const {
+  const HWND hwnd = reinterpret_cast<HWND>(windowHandle());
+  if (hwnd == nullptr || !::IsWindow(hwnd)) {
+    return QStringLiteral("style=<no window>");
+  }
+  const LONG_PTR style = ::GetWindowLongPtrW(hwnd, GWL_STYLE);
+  const LONG_PTR exstyle = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+  return QStringLiteral("style=%1 exStyle=%2").arg(Hex(style), Hex(exstyle));
+}
+
+QString NativeEmbedding::parentSummary() const {
+  const HWND hwnd = reinterpret_cast<HWND>(windowHandle());
+  if (hwnd == nullptr || !::IsWindow(hwnd)) {
+    return QStringLiteral("parent=<no window>");
+  }
+  const HWND parent = ::GetParent(hwnd);
+  if (parent == nullptr) {
+    return QStringLiteral("parent=desktop");
+  }
+  return QStringLiteral("parent=%1").arg(Hex(reinterpret_cast<qintptr>(parent)));
+}
+
+bool NativeEmbedding::applyChildStyle(QString* error) {
+  const HWND hwnd = reinterpret_cast<HWND>(windowHandle());
+  if (hwnd == nullptr) {
+    if (error != nullptr) {
+      *error = QStringLiteral("applyChildStyle: window has no native handle");
+    }
+    return false;
+  }
+
+  LONG_PTR style = ::GetWindowLongPtrW(hwnd, GWL_STYLE);
+  style &= ~static_cast<LONG_PTR>(WS_POPUP | WS_CAPTION | WS_THICKFRAME |
+                                  WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU |
+                                  WS_OVERLAPPED);
+  style |= static_cast<LONG_PTR>(WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
+
+  if (!SetStyleChecked(hwnd, GWL_STYLE, style, "SetWindowLongPtrW(GWL_STYLE)",
+                       error)) {
+    return false;
+  }
+
+  LONG_PTR exstyle = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+  exstyle &= ~static_cast<LONG_PTR>(WS_EX_APPWINDOW | WS_EX_WINDOWEDGE |
+                                    WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE);
+  exstyle |= static_cast<LONG_PTR>(WS_EX_CONTROLPARENT);
+
+  if (!SetStyleChecked(hwnd, GWL_EXSTYLE, exstyle,
+                       "SetWindowLongPtrW(GWL_EXSTYLE)", error)) {
+    return false;
+  }
+  return true;
+}
+
+// Reparenting re-creates the platform window (the frame has to go), so Qt ends
+// up with a blank surface while every widget still believes it is already
+// painted: only widgets that update on their own -- the clock, the event list --
+// ever reach the screen. Marking each widget dirty and painting once on the next
+// event-loop turn brings the whole tree back.
+void NativeEmbedding::forceFullRepaint() {
+  if (window_ == nullptr) {
+    return;
+  }
+  const auto markAll = [this]() {
+    const QList<QWidget*> widgets = window_->findChildren<QWidget*>();
+    for (QWidget* widget : widgets) {
+      widget->update();
+    }
+    window_->update();
+    window_->repaint();
+  };
+
+  markAll();
+  // The first pass can still run before Windows has exposed the new surface, in
+  // which case Qt drops the updates again. Repeat once the window is really up.
+  for (const int delayMs : {0, 50, 250}) {
+    QTimer::singleShot(delayMs, window_, [this, markAll]() {
+      if (window_ == nullptr || !attached_) {
+        return;
+      }
+      if (QWindow* handle = window_->windowHandle()) {
+        handle->requestUpdate();
+      }
+      markAll();
+    });
+  }
+}
+
+bool NativeEmbedding::attach(quintptr hostHandle, QString* error) {
+  if (attached_) {
+    if (hostHandle == host_) {
+      return true;
+    }
+    if (error != nullptr) {
+      *error = QStringLiteral("already attached to another host");
+    }
+    return false;
+  }
+  if (window_ == nullptr) {
+    if (error != nullptr) {
+      *error = QStringLiteral("no window to embed");
+    }
+    return false;
+  }
+
+  const HWND host = reinterpret_cast<HWND>(hostHandle);
+  if (host == nullptr || !::IsWindow(host)) {
+    if (error != nullptr) {
+      *error = QStringLiteral("host HWND is not a valid window");
+    }
+    return false;
+  }
+
+  // 3. Record everything needed to get back to a standalone window.
+  originalFlags_ = window_->windowFlags();
+  originalGeometry_ = window_->geometry();
+  const HWND before = reinterpret_cast<HWND>(window_->winId());
+  originalStyle_ = ::GetWindowLongPtrW(before, GWL_STYLE);
+  originalExStyle_ = ::GetWindowLongPtrW(before, GWL_EXSTYLE);
+
+  // A standalone Qt window is a *framed* top-level. Qt subtracts that frame from
+  // every geometry it computes, so as long as the frame description survives the
+  // reparenting Qt keeps re-applying frame-adjusted sizes and the child drifts
+  // away from the workspace a few seconds after the attach. Dropping the frame
+  // in Qt (not only stripping styles with SetWindowLongPtr) keeps Qt's geometry
+  // model and the real child rectangle identical; the Win32 style surgery below
+  // still runs, because Qt cannot set WS_CHILD for a foreign parent.
+  window_->setWindowFlags(originalFlags_ | Qt::FramelessWindowHint);
+  if (qEnvironmentVariableIsSet("QT_DEMO_KEEP_FRAME")) {
+    window_->setWindowFlags(originalFlags_);
+  }
+  window_->winId();  // the flag change may have re-created the native window
+
+  const HWND child = reinterpret_cast<HWND>(window_->winId());
+  if (child == nullptr || !::IsWindow(child)) {
+    if (error != nullptr) {
+      *error = QStringLiteral("Qt window has no valid native handle");
+    }
+    rejectStandalone();
+    return false;
+  }
+
+  // Style surgery happens while the window is still visible, exactly like an
+  // external SetParent would: hiding it first (and re-showing afterwards) leaves
+  // Qt with a fresh surface it then declines to repaint, which shows up as an
+  // embedded window that only draws the widgets that happen to update.
+  if (!applyChildStyle(error)) {
+    // 7. Leave the window exactly as we found it.
+    rejectStandalone();
+    return false;
+  }
+
+  // SetParent returns the previous parent, which is NULL for a top-level window
+  // -- so a NULL return is only a failure when the last error says so.
+  ::SetLastError(ERROR_SUCCESS);
+  HWND previous = ::SetParent(child, host);
+  if (previous == nullptr && ::GetLastError() != ERROR_SUCCESS) {
+    const DWORD code = ::GetLastError();
+    if (error != nullptr) {
+      *error = QStringLiteral("SetParent failed: %1").arg(LastErrorText(code));
+    }
+    rejectStandalone();
+    return false;
+  }
+
+  RECT client = {};
+  ::GetClientRect(host, &client);
+  const int width = (client.right - client.left) > 0 ? (client.right - client.left) : 100;
+  const int height = (client.bottom - client.top) > 0 ? (client.bottom - client.top) : 100;
+
+  // Re-anchor the widget geometry to the host's client origin: Qt still believes
+  // it sits at its old screen position, and any later Qt-side relayout would
+  // otherwise move the child to those (now parent-relative) coordinates.
+  window_->setGeometry(QRect(0, 0, width, height));
+  ::SetWindowPos(child, nullptr, 0, 0, width, height,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+
+  host_ = hostHandle;
+  attached_ = true;
+
+  // Show through Qt again so it treats the surface as new and paints the tree.
+  window_->show();
+  // Invalidate *before* UpdateWindow: UpdateWindow alone only flushes the region
+  // that is already dirty, and Qt folds the WM_PAINT clip region into its idea of
+  // what is exposed. Without the explicit invalidation Qt keeps painting inside
+  // the exposure it had before the reparent -- the visible part of the standalone
+  // window -- and the rest of the workspace stays unpainted.
+  ::InvalidateRect(child, nullptr, FALSE);
+  ::UpdateWindow(child);
+  forceFullRepaint();
+
+  // 8. Verify the relationship instead of assuming SetParent did what we asked.
+  const HWND actualParent = ::GetParent(child);
+  if (actualParent != host) {
+    attached_ = false;
+    host_ = 0;
+    if (error != nullptr) {
+      *error = QStringLiteral("GetParent verification failed (parent=%1)")
+                   .arg(Hex(reinterpret_cast<qintptr>(actualParent)));
+    }
+    ::SetParent(child, nullptr);
+    rejectStandalone();
+    return false;
+  }
+
+  LogToStderr(QStringLiteral("attached to %1 [%2] [%3]")
+                  .arg(Hex(reinterpret_cast<qintptr>(host)), styleSummary(),
+                       parentSummary()));
+  hostVisible_ = ::IsWindowVisible(host) != FALSE;
+  visibilityTimer_->start();
+  return true;
+}
+
+// Puts the widget back into the "independent, framed top-level window" state
+// that it had before attach(). Every failure branch of attach() ends here, so a
+// failed attach never leaves a half-modified window behind.
+void NativeEmbedding::rejectStandalone() {
+  const HWND hwnd = reinterpret_cast<HWND>(windowHandle());
+  if (hwnd != nullptr && ::IsWindow(hwnd)) {
+    window_->hide();
+    if (::GetParent(hwnd) != nullptr) {
+      ::SetParent(hwnd, nullptr);
+    }
+    window_->setWindowFlags(originalFlags_);
+    window_->setGeometry(originalGeometry_);
+    window_->show();
+  }
+}
+
+bool NativeEmbedding::detach(QString* error) {
+  if (!attached_) {
+    return true;
+  }
+
+  const HWND child = reinterpret_cast<HWND>(windowHandle());
+  if (child == nullptr || !::IsWindow(child)) {
+    if (error != nullptr) {
+      *error = QStringLiteral("Qt window has no valid native handle");
+    }
+    attached_ = false;
+    host_ = 0;
+    return false;
+  }
+
+  // 1. Hide through Qt, so it knows the surface has to be rebuilt when the
+  //    standalone window comes back.
+  window_->hide();
+
+  // 2./3. Cut the parent link first, then let Qt rebuild the framed top-level
+  //        window. attached_ is cleared beforehand: the WM_STYLECHANGING guard
+  //        in MainWindow forces WS_CHILD back on while attached, and it must not
+  //        fight the restore below.
+  attached_ = false;
+
+  ::SetLastError(ERROR_SUCCESS);
+  HWND previousParent = ::SetParent(child, nullptr);
+  if (previousParent == nullptr && ::GetLastError() != ERROR_SUCCESS) {
+    const DWORD code = ::GetLastError();
+    // Still embedded: put the child styling back and stay attached.
+    attached_ = true;
+    applyChildStyle(nullptr);
+    window_->show();
+    if (error != nullptr) {
+      *error = QStringLiteral("SetParent(nullptr) failed: %1")
+                   .arg(LastErrorText(code));
+    }
+    return false;
+  }
+
+  // 4./5. Qt restores the original window flags (frame, WS_POPUP, ...). Letting
+  //        Qt do it is what keeps its own frame bookkeeping correct for the next
+  //        attach; restoring the styles by hand would leave that cache stale.
+  window_->setWindowFlags(originalFlags_);
+  window_->setGeometry(originalGeometry_);
+  window_->show();
+  window_->raise();
+  window_->activateWindow();
+
+  ::SetWindowPos(reinterpret_cast<HWND>(windowHandle()), nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                     SWP_FRAMECHANGED);
+
+  // 7. Report back with the real styles and parent, not with assumptions.
+  host_ = 0;
+  visibilityTimer_->stop();
+
+  LogToStderr(QStringLiteral("detached [%1] [%2]").arg(styleSummary(), parentSummary()));
+  return true;
+}

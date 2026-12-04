@@ -1,0 +1,21 @@
+{
+  "name": "@demo/win32-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Node-API addon that owns the Win32 child window used to host an embedded native application.",
+  "main": "dist/index.js",
+  "types": "index.d.ts",
+  "files": [
+    "dist",
+    "index.d.ts",
+    "build/Release/win32_host.node"
+  ],
+  "scripts": {
+    "build:native": "node-gyp rebuild",
+    "build:ts": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "node-gyp": "^11.0.0",
+    "typescript": "^5.7.2"
+  }
+}

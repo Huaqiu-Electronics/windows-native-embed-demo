@@ -1,0 +1,671 @@
+// main-window.cpp
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <windows.h>
+
+#include "main-window.h"
+
+#include "control-channel.h"
+#include "native-embedding.h"
+
+#include <QCloseEvent>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLayout>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
+#include <QMoveEvent>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QResizeEvent>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QWidget>
+
+namespace {
+
+QString HexHandle(quintptr value) {
+  return QStringLiteral("0x%1").arg(static_cast<qulonglong>(value), 8, 16,
+                                    QLatin1Char('0'));
+}
+
+const char* kTheme = R"QSS(
+* {
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-size: 13px;
+  color: #E6E8EC;
+}
+QWidget#root {
+  background: #14161A;
+}
+QScrollArea#scrollArea, QScrollArea#scrollArea > QWidget > QWidget {
+  background: #101216;
+  border: none;
+}
+QScrollBar:vertical {
+  background: #101216;
+  width: 10px;
+  margin: 0;
+}
+QScrollBar::handle:vertical {
+  background: #30353F;
+  min-height: 28px;
+  border-radius: 5px;
+}
+QScrollBar::handle:vertical:hover {
+  background: #3D434F;
+}
+QScrollBar:horizontal {
+  background: #101216;
+  height: 10px;
+  margin: 0;
+}
+QScrollBar::handle:horizontal {
+  background: #30353F;
+  min-width: 28px;
+  border-radius: 5px;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+  width: 0;
+  height: 0;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+  background: transparent;
+}
+QLabel#titleLabel {
+  font-size: 22px;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+QLabel#subtitleLabel {
+  color: #8A90A0;
+  font-size: 12px;
+}
+QFrame#card {
+  background: #1B1E24;
+  border: 1px solid #2A2F38;
+  border-radius: 10px;
+}
+QLabel#cardTitle {
+  color: #7C8496;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+QLabel#clockLabel {
+  font-size: 26px;
+  font-weight: 600;
+  color: #7FB2FF;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+}
+QLabel#uptimeLabel, QLabel#hintLabel {
+  color: #8A90A0;
+  font-size: 11px;
+}
+QLabel#counterLabel {
+  font-size: 34px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+QLabel#embeddingLabel {
+  font-size: 13px;
+  color: #F0B429;
+  font-weight: 600;
+}
+QPushButton {
+  background: #262B34;
+  border: 1px solid #343B47;
+  border-radius: 6px;
+  padding: 6px 14px;
+  min-height: 20px;
+}
+QPushButton:hover {
+  background: #2F3540;
+  border-color: #4A5361;
+}
+QPushButton:pressed {
+  background: #20242B;
+}
+QPushButton:disabled {
+  color: #5C6270;
+  background: #1E2229;
+  border-color: #2A2F38;
+}
+QPushButton#primaryButton {
+  background: #2F6BFF;
+  border-color: #3D77FF;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+QPushButton#primaryButton:hover {
+  background: #3D77FF;
+}
+QPushButton#dangerButton {
+  background: #2A1E20;
+  border-color: #5A2A32;
+  color: #FF8A8A;
+}
+QPushButton#dangerButton:hover {
+  background: #3A2428;
+}
+QLineEdit, QPlainTextEdit, QListWidget {
+  background: #12141A;
+  border: 1px solid #2A2F38;
+  border-radius: 6px;
+  padding: 6px;
+  selection-background-color: #2F6BFF;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QListWidget:focus {
+  border-color: #2F6BFF;
+}
+QListWidget::item {
+  padding: 3px 2px;
+  color: #C9CEDA;
+}
+QListWidget::item:selected {
+  background: #22304B;
+}
+)QSS";
+
+QFrame* MakeCard(const QString& title, QWidget* content, QWidget* parent = nullptr) {
+  auto* card = new QFrame(parent);
+  card->setObjectName(QStringLiteral("card"));
+  auto* layout = new QVBoxLayout(card);
+  layout->setContentsMargins(16, 12, 16, 14);
+  layout->setSpacing(6);
+
+  auto* label = new QLabel(title, card);
+  label->setObjectName(QStringLiteral("cardTitle"));
+  layout->addWidget(label);
+  layout->addWidget(content);
+  return card;
+}
+
+}  // namespace
+
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
+  setWindowTitle(QStringLiteral("Qt Demo Application"));
+  resize(1080, 760);
+
+  embedding_ = new NativeEmbedding(this);
+  startedAt_ = QDateTime::currentMSecsSinceEpoch();
+
+  buildUi();
+  applyTheme();
+
+  // A QMainWindow normally lets its layout dictate the window's minimum size,
+  // which makes Qt resize the window whenever the content needs more room. While
+  // embedded, the workspace host owns the size and Qt must not fight it. The
+  // content lives in a scroll area, so the window itself can be as small as the
+  // workspace wants without squeezing any widget out of existence.
+  if (QLayout* mainLayout = layout()) {
+    mainLayout->setSizeConstraint(QLayout::SetNoConstraint);
+  }
+  setMinimumSize(QSize(320, 240));
+
+  timer_ = new QTimer(this);
+  timer_->setInterval(1000);
+  connect(timer_, &QTimer::timeout, this, &MainWindow::tick);
+  timer_->start();
+  tick();
+
+  appendEvent(QStringLiteral("Qt application started (standalone mode)"));
+  appendEvent(QStringLiteral("PID %1 · HWND %2")
+                  .arg(QCoreApplication::applicationPid())
+                  .arg(HexHandle(nativeHandle())));
+}
+
+MainWindow::~MainWindow() { delete embedding_; }
+
+quintptr MainWindow::nativeHandle() const {
+  return embedding_ != nullptr ? embedding_->windowHandle() : 0;
+}
+
+bool MainWindow::isEmbedded() const {
+  return embedding_ != nullptr && embedding_->isAttached();
+}
+
+QString MainWindow::styleSummary() const {
+  return embedding_ != nullptr ? embedding_->styleSummary() : QString();
+}
+
+void MainWindow::buildUi() {
+  // Everything sits inside a scroll area: the workspace can be smaller than the
+  // natural height of this page (or a user can shrink the standalone window), and
+  // scrolling is the only sane answer -- squeezing widgets to a few pixels is not.
+  auto* root = new QWidget();
+  root->setObjectName(QStringLiteral("root"));
+  root->setAutoFillBackground(false);
+
+  auto* outer = new QVBoxLayout(root);
+  outer->setContentsMargins(24, 20, 24, 20);
+  outer->setSpacing(14);
+
+  // ---- header -------------------------------------------------------------
+  auto* title = new QLabel(QStringLiteral("Qt Widgets Demo Application"), root);
+  title->setObjectName(QStringLiteral("titleLabel"));
+  outer->addWidget(title);
+
+  auto* subtitle = new QLabel(
+      QStringLiteral("An independent Qt process with its own event loop. It can run "
+                     "standalone or be reparented into the Electron workspace via Win32 "
+                     "SetParent."),
+      root);
+  subtitle->setObjectName(QStringLiteral("subtitleLabel"));
+  subtitle->setWordWrap(true);
+  outer->addWidget(subtitle);
+
+  // ---- top row: clock / counter / embedding -------------------------------
+  auto* topRow = new QHBoxLayout();
+  topRow->setSpacing(14);
+
+  clockLabel_ = new QLabel(QStringLiteral("--:--:--"), nullptr);
+  clockLabel_->setObjectName(QStringLiteral("clockLabel"));
+  uptimeLabel_ = new QLabel(QStringLiteral("uptime 0s"), nullptr);
+  uptimeLabel_->setObjectName(QStringLiteral("uptimeLabel"));
+
+  auto* clockContent = new QWidget();
+  auto* clockLayout = new QVBoxLayout(clockContent);
+  clockLayout->setContentsMargins(0, 0, 0, 0);
+  clockLayout->setSpacing(2);
+  clockLayout->addWidget(clockLabel_);
+  clockLayout->addWidget(uptimeLabel_);
+  topRow->addWidget(MakeCard(QStringLiteral("LIVE CLOCK"), clockContent), 2);
+
+  counterLabel_ = new QLabel(QStringLiteral("0"), nullptr);
+  counterLabel_->setObjectName(QStringLiteral("counterLabel"));
+  counterLabel_->setAlignment(Qt::AlignCenter);
+
+  auto* counterButtons = new QWidget();
+  auto* counterLayout = new QHBoxLayout(counterButtons);
+  counterLayout->setContentsMargins(0, 0, 0, 0);
+  auto* minus = new QPushButton(QStringLiteral("−"), counterButtons);
+  auto* plus = new QPushButton(QStringLiteral("+"), counterButtons);
+  minus->setFixedWidth(44);
+  plus->setFixedWidth(44);
+  counterLayout->addWidget(minus);
+  counterLayout->addWidget(plus);
+  connect(minus, &QPushButton::clicked, this, [this]() { bumpCounter(-1); });
+  connect(plus, &QPushButton::clicked, this, [this]() { bumpCounter(1); });
+
+  auto* counterContent = new QWidget();
+  auto* counterBox = new QVBoxLayout(counterContent);
+  counterBox->setContentsMargins(0, 0, 0, 0);
+  counterBox->addWidget(counterLabel_);
+  counterBox->addWidget(counterButtons);
+  topRow->addWidget(MakeCard(QStringLiteral("COUNTER"), counterContent), 2);
+
+  embeddingLabel_ = new QLabel(QStringLiteral("Standalone"), nullptr);
+  embeddingLabel_->setObjectName(QStringLiteral("embeddingLabel"));
+  embeddingLabel_->setWordWrap(true);
+  auto* embeddingHint = new QLabel(
+      QStringLiteral("Styles and parent window are managed by NativeEmbedding."), nullptr);
+  embeddingHint->setObjectName(QStringLiteral("hintLabel"));
+  embeddingHint->setWordWrap(true);
+
+  auto* embeddingContent = new QWidget();
+  auto* embeddingBox = new QVBoxLayout(embeddingContent);
+  embeddingBox->setContentsMargins(0, 0, 0, 0);
+  embeddingBox->addWidget(embeddingLabel_);
+  embeddingBox->addWidget(embeddingHint);
+  topRow->addWidget(MakeCard(QStringLiteral("EMBEDDING STATE"), embeddingContent), 3);
+
+  outer->addLayout(topRow);
+
+  // ---- text input ---------------------------------------------------------
+  nameInput_ = new QLineEdit();
+  nameInput_->setPlaceholderText(
+      QStringLiteral("Type here to prove keyboard input reaches the Qt process…"));
+  selectionLabel_ = new QLabel(QStringLiteral("Text length: 0"), nullptr);
+  selectionLabel_->setObjectName(QStringLiteral("hintLabel"));
+  connect(nameInput_, &QLineEdit::textChanged, this, [this](const QString& text) {
+    selectionLabel_->setText(QStringLiteral("Text length: %1").arg(text.size()));
+  });
+
+  auto* inputContent = new QWidget();
+  auto* inputLayout = new QVBoxLayout(inputContent);
+  inputLayout->setContentsMargins(0, 0, 0, 0);
+  inputLayout->addWidget(nameInput_);
+  inputLayout->addWidget(selectionLabel_);
+  outer->addWidget(MakeCard(QStringLiteral("TEXT INPUT"), inputContent));
+
+  // ---- notes + events -----------------------------------------------------
+  auto* splitRow = new QHBoxLayout();
+  splitRow->setSpacing(14);
+
+  notes_ = new QPlainTextEdit();
+  notes_->setPlaceholderText(
+      QStringLiteral("A real Qt text editor. Try Ctrl+C / Ctrl+V, Tab navigation and "
+                     "the mouse wheel."));
+  // A real QMenu, so right-clicking proves that native popup menus still belong to
+  // the embedded application (see docs/test-report.md, AC-19).
+  notes_->setContextMenuPolicy(Qt::CustomContextMenu);
+  connect(notes_, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+    auto* menu = new QMenu(notes_);
+    menu->addAction(QStringLiteral("Copy"), notes_, &QPlainTextEdit::copy);
+    menu->addAction(QStringLiteral("Paste"), notes_, &QPlainTextEdit::paste);
+    menu->addAction(QStringLiteral("Select all"), notes_, &QPlainTextEdit::selectAll);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    appendEvent(QStringLiteral("Context menu opened in the Qt process"));
+    menu->popup(notes_->mapToGlobal(pos));
+  });
+  splitRow->addWidget(MakeCard(QStringLiteral("MULTILINE EDITOR"), notes_), 1);
+
+  eventList_ = new QListWidget();
+  splitRow->addWidget(MakeCard(QStringLiteral("DEMO EVENTS"), eventList_), 1);
+
+  outer->addLayout(splitRow, 1);
+
+  // ---- buttons ------------------------------------------------------------
+  auto* buttons = new QHBoxLayout();
+  buttons->setSpacing(10);
+
+  auto* dialogButton = new QPushButton(QStringLiteral("Open Qt Dialog"));
+  connect(dialogButton, &QPushButton::clicked, this, &MainWindow::openDemoDialog);
+
+  detachButton_ = new QPushButton(QStringLiteral("Detach from Electron"));
+  detachButton_->setEnabled(false);
+  connect(detachButton_, &QPushButton::clicked, this, [this]() {
+    appendEvent(QStringLiteral("Detach requested from the Qt UI"));
+    emit detachRequested();
+  });
+
+  auto* closeButton = new QPushButton(QStringLiteral("Close Application"));
+  closeButton->setObjectName(QStringLiteral("dangerButton"));
+  connect(closeButton, &QPushButton::clicked, this, [this]() {
+    emit shutdownRequested();
+    close();
+  });
+
+  buttons->addWidget(dialogButton);
+  buttons->addWidget(detachButton_);
+  buttons->addStretch(1);
+  buttons->addWidget(closeButton);
+  outer->addLayout(buttons);
+
+  auto* scroll = new QScrollArea(this);
+  scroll->setObjectName(QStringLiteral("scrollArea"));
+  scroll->setFrameShape(QFrame::NoFrame);
+  scroll->setWidgetResizable(true);
+  scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+  scroll->setWidget(root);
+  setCentralWidget(scroll);
+}
+
+void MainWindow::applyTheme() {
+  setStyleSheet(QString::fromUtf8(kTheme));
+}
+
+void MainWindow::tick() {
+  const QDateTime now = QDateTime::currentDateTime();
+  clockLabel_->setText(now.toString(QStringLiteral("HH:mm:ss")));
+
+  const qint64 elapsed = QDateTime::currentMSecsSinceEpoch() - startedAt_;
+  const qint64 seconds = elapsed / 1000;
+  uptimeLabel_->setText(QStringLiteral("%1 · uptime %2s")
+                            .arg(now.toString(QStringLiteral("yyyy-MM-dd")))
+                            .arg(seconds));
+}
+
+void MainWindow::bumpCounter(int delta) {
+  counter_ += delta;
+  counterLabel_->setText(QString::number(counter_));
+  appendEvent(QStringLiteral("Counter → %1").arg(counter_));
+}
+
+namespace {
+
+// One description of the dialog, so the interactive button and the harness probe
+// can never drift apart.
+QDialog* BuildDemoDialog(QWidget* parent) {
+  auto* dialog = new QDialog(parent);
+  dialog->setWindowTitle(QStringLiteral("Qt Modal Dialog"));
+  dialog->setModal(true);
+  dialog->resize(420, 200);
+
+  auto* layout = new QVBoxLayout(dialog);
+  auto* label = new QLabel(
+      QStringLiteral("This is a Qt-owned modal dialog.\n\n"
+                     "It is a separate top-level window even while the main window is "
+                     "embedded, because Windows modal dialogs must stay top-level to own "
+                     "their parent correctly."),
+      dialog);
+  label->setWordWrap(true);
+  layout->addWidget(label);
+
+  auto* box = new QDialogButtonBox(QDialogButtonBox::Ok, dialog);
+  QObject::connect(box, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
+  layout->addWidget(box);
+  return dialog;
+}
+
+}  // namespace
+
+void MainWindow::openDemoDialog() {
+  QDialog* dialog = BuildDemoDialog(this);
+
+  const QRect geometry = dialog->geometry();
+  appendEvent(QStringLiteral("Modal dialog opened (%1×%2)")
+                  .arg(geometry.width())
+                  .arg(geometry.height()));
+  ControlChannel::logDiagnostic(
+      QStringLiteral("dialog opened embedded=%1 owner=%2")
+          .arg(isEmbedded() ? QStringLiteral("yes") : QStringLiteral("no"),
+               HexHandle(nativeHandle())));
+
+  dialog->exec();
+  appendEvent(QStringLiteral("Modal dialog closed"));
+  delete dialog;
+}
+
+// AC-19 probe. The interactive path above blocks in exec(), which would freeze the
+// control channel; the harness needs to inspect the native dialog window and then
+// close it, so this variant shows the same dialog without blocking.
+quintptr MainWindow::openDemoDialogProbe() {
+  if (probeDialog_ == nullptr) {
+    probeDialog_ = BuildDemoDialog(this);
+    probeDialog_->setWindowModality(Qt::WindowModal);
+    connect(probeDialog_, &QDialog::finished, this, [this]() {
+      appendEvent(QStringLiteral("Probe dialog finished"));
+    });
+  }
+  probeDialog_->show();
+  probeDialog_->raise();
+  appendEvent(QStringLiteral("Probe dialog opened (non-blocking)"));
+  return static_cast<quintptr>(probeDialog_->winId());
+}
+
+bool MainWindow::closeDemoDialogProbe() {
+  // Take ownership of the pointer first: close() emits finished() synchronously,
+  // so anything that reads probeDialog_ afterwards must not assume it is still set.
+  QDialog* dialog = probeDialog_;
+  if (dialog == nullptr) {
+    return false;
+  }
+  probeDialog_ = nullptr;
+  dialog->close();
+  dialog->deleteLater();
+  return true;
+}
+
+// Opt-in geometry trace (QT_DEMO_TRACE_GEOMETRY=1). Every move/resize is logged
+// with both Qt's idea of the geometry and the real native rectangle, which is the
+// only way to tell "Qt moved the window" apart from "the host moved the window".
+void MainWindow::traceGeometry(const char* what) {
+  if (!qEnvironmentVariableIsSet("QT_DEMO_TRACE_GEOMETRY")) {
+    return;
+  }
+  const HWND hwnd = reinterpret_cast<HWND>(nativeHandle());
+  RECT rect = {};
+  if (hwnd != nullptr) {
+    ::GetWindowRect(hwnd, &rect);
+  }
+  const QRect geometry = this->geometry();
+  ControlChannel::logDiagnostic(
+      QStringLiteral("geometry %1 geom=%2,%3 %4x%5 rect=%6,%7 %8x%9 parent=%10")
+          .arg(QLatin1String(what))
+          .arg(geometry.x())
+          .arg(geometry.y())
+          .arg(geometry.width())
+          .arg(geometry.height())
+          .arg(rect.left)
+          .arg(rect.top)
+          .arg(rect.right - rect.left)
+          .arg(rect.bottom - rect.top)
+          .arg(HexHandle(static_cast<quintptr>(
+              reinterpret_cast<qintptr>(::GetParent(hwnd))))));
+}
+
+void MainWindow::moveEvent(QMoveEvent* event) {
+  QMainWindow::moveEvent(event);
+  traceGeometry("move");
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event) {
+  QMainWindow::resizeEvent(event);
+  traceGeometry("resize");
+  // The window is reparented into a foreign process, where every geometry change
+  // also recreates the surface behind it. Qt then keeps its backing store but the
+  // new surface starts blank, so anything that does not receive a fresh paint
+  // request stays invisible. Marking the whole tree dirty keeps the embedded view
+  // complete across resizes; the first pass can still run before Windows has
+  // committed the resized surface, so it is repeated once the dust settles.
+  if (!isEmbedded()) {
+    return;
+  }
+  repaintAll();
+  for (const int delayMs : {0, 60, 200}) {
+    QTimer::singleShot(delayMs, this, [this]() {
+      if (isEmbedded()) {
+        repaintAll();
+      }
+    });
+  }
+}
+
+void MainWindow::repaintAll() {
+  const QList<QWidget*> widgets = findChildren<QWidget*>();
+  for (QWidget* widget : widgets) {
+    widget->update();
+  }
+  update();
+}
+
+void MainWindow::paintEvent(QPaintEvent* event) {
+  QMainWindow::paintEvent(event);
+  if (qEnvironmentVariableIsSet("QT_DEMO_TRACE_GEOMETRY")) {
+    const QRect rect = event->rect();
+    const QRect region = event->region().boundingRect();
+    ControlChannel::logDiagnostic(
+        QStringLiteral("paint rect=%1,%2 %3x%4 region=%5,%6 %7x%8")
+            .arg(rect.x())
+            .arg(rect.y())
+            .arg(rect.width())
+            .arg(rect.height())
+            .arg(region.x())
+            .arg(region.y())
+            .arg(region.width())
+            .arg(region.height()));
+  }
+}
+
+void MainWindow::appendEvent(const QString& message) {
+  if (eventList_ == nullptr) {
+    return;
+  }
+  ++eventCount_;
+  const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
+  eventList_->insertItem(0, QStringLiteral("%1  %2  %3").arg(stamp).arg(eventCount_, 3, 10, QLatin1Char('0')).arg(message));
+  while (eventList_->count() > 200) {
+    delete eventList_->takeItem(eventList_->count() - 1);
+  }
+}
+
+bool MainWindow::attachToHost(const QString& hostHwnd, QString* error) {
+  bool ok = false;
+  const quintptr host = hostHwnd.toULongLong(&ok, 16);
+  if (!ok || host == 0) {
+    if (error != nullptr) {
+      *error = QStringLiteral("invalid host HWND '%1'").arg(hostHwnd);
+    }
+    return false;
+  }
+
+  if (!embedding_->attach(host, error)) {
+    return false;
+  }
+
+  updateEmbeddingStatus();
+  appendEvent(QStringLiteral("Attached to host %1").arg(HexHandle(host)));
+  return true;
+}
+
+bool MainWindow::detachFromHost(QString* error) {
+  if (!embedding_->isAttached()) {
+    return true;
+  }
+  if (!embedding_->detach(error)) {
+    return false;
+  }
+  updateEmbeddingStatus();
+  appendEvent(QStringLiteral("Detached; running as a standalone window again"));
+  return true;
+}
+
+void MainWindow::updateEmbeddingStatus() {
+  if (embedding_ == nullptr) {
+    return;
+  }
+  const bool attached = embedding_->isAttached();
+  if (attached) {
+    embeddingLabel_->setText(QStringLiteral("Embedded · host %1")
+                                 .arg(HexHandle(embedding_->hostHandle())));
+    setWindowTitle(QStringLiteral("Qt Demo Application — Embedded"));
+  } else {
+    embeddingLabel_->setText(QStringLiteral("Standalone top-level window"));
+    setWindowTitle(QStringLiteral("Qt Demo Application"));
+  }
+  if (detachButton_ != nullptr) {
+    detachButton_->setEnabled(attached);
+  }
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+  ControlChannel::logDiagnostic(QStringLiteral("close event received"));
+  emit shutdownRequested();
+  event->accept();
+}
+
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message,
+                             qintptr* result) {
+  // Qt must not quietly turn the embedded window back into a top-level window:
+  // while we are attached, force WS_CHILD and forbid WS_POPUP on any style change
+  // Qt proposes.
+  if (eventType == "windows_generic_MSG" && embedding_ != nullptr &&
+      embedding_->isAttached()) {
+    auto* msg = static_cast<MSG*>(message);
+    if (msg != nullptr && msg->message == WM_STYLECHANGING) {
+      auto* style = reinterpret_cast<STYLESTRUCT*>(msg->lParam);
+      if (style != nullptr && style->styleNew != 0) {
+        style->styleNew |= WS_CHILD;
+        style->styleNew &= ~static_cast<LONG>(WS_POPUP);
+      }
+    }
+  }
+  return QMainWindow::nativeEvent(eventType, message, result);
+}

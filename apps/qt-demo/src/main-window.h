@@ -1,0 +1,77 @@
+// main-window.h -- the visible Qt Widgets application.
+
+#pragma once
+
+#include <QMainWindow>
+#include <QString>
+
+class QLabel;
+class QLineEdit;
+class QListWidget;
+class QPlainTextEdit;
+class QPushButton;
+class QTimer;
+class QDialog;
+class NativeEmbedding;
+
+class MainWindow : public QMainWindow {
+  Q_OBJECT
+
+ public:
+  explicit MainWindow(QWidget* parent = nullptr);
+  ~MainWindow() override;
+
+  quintptr nativeHandle() const;
+  bool isEmbedded() const;
+
+  // Used by the control channel (via main.cpp). Both are GUI-thread operations.
+  bool attachToHost(const QString& hostHwnd, QString* error);
+  bool detachFromHost(QString* error);
+
+  void appendEvent(const QString& message);
+  void updateEmbeddingStatus();
+  QString styleSummary() const;
+
+  // AC-19 probe: show the demo dialog without entering a nested event loop so the
+  // harness can inspect its native window, then close it again.
+  quintptr openDemoDialogProbe();
+  bool closeDemoDialogProbe();
+
+ signals:
+  void detachRequested();      // user pressed "Detach" inside the Qt UI
+  void shutdownRequested();    // user pressed "Close" inside the Qt UI
+
+ protected:
+  void closeEvent(QCloseEvent* event) override;
+  void moveEvent(QMoveEvent* event) override;
+  void resizeEvent(QResizeEvent* event) override;
+  void paintEvent(QPaintEvent* event) override;
+  bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+
+ private:
+  void traceGeometry(const char* what);
+  void repaintAll();
+  void buildUi();
+  void applyTheme();
+  void tick();
+  void openDemoDialog();
+  void bumpCounter(int delta);
+
+  NativeEmbedding* embedding_ = nullptr;
+
+  QLabel* clockLabel_ = nullptr;
+  QLabel* uptimeLabel_ = nullptr;
+  QLabel* counterLabel_ = nullptr;
+  QLabel* embeddingLabel_ = nullptr;
+  QLabel* selectionLabel_ = nullptr;
+  QLineEdit* nameInput_ = nullptr;
+  QPlainTextEdit* notes_ = nullptr;
+  QListWidget* eventList_ = nullptr;
+  QPushButton* detachButton_ = nullptr;
+  QTimer* timer_ = nullptr;
+
+  qint64 startedAt_ = 0;
+  int counter_ = 0;
+  int eventCount_ = 0;
+  QDialog* probeDialog_ = nullptr;
+};

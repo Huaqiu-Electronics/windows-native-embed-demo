@@ -1,0 +1,99 @@
+import type { ReactElement } from 'react';
+
+import type { DemoSnapshot } from '../../shared/types';
+
+import { DemoToolbar, ToolbarAction } from './DemoToolbar';
+import { NativeView } from './NativeView';
+
+interface WorkspaceProps {
+  snapshot: DemoSnapshot;
+  busy: boolean;
+  onAction: (action: ToolbarAction) => void;
+  onBounds: (bounds: { x: number; y: number; width: number; height: number; devicePixelRatio: number }) => void;
+  onFocusRequest: () => void;
+}
+
+function placeholderFor(snapshot: DemoSnapshot): { title: string; body: ReactElement } {
+  switch (snapshot.state) {
+    case 'STOPPED':
+      return {
+        title: 'No Qt process yet',
+        body: (
+          <p>
+            Press <code>Launch Qt</code> to start <code>qt-demo.exe</code> as a separate process.
+            It opens as an ordinary window first; this pane stays empty until you attach it.
+          </p>
+        ),
+      };
+    case 'STARTING':
+      return { title: 'Starting Qt…', body: <p>Waiting for the process to report its HWND.</p> };
+    case 'READY':
+      return {
+        title: 'Qt is running as a standalone window',
+        body: (
+          <p>
+            The Qt app owns a normal top-level window right now. Press <code>Attach Qt</code> to
+            reparent it into this workspace with <code>SetParent</code>.
+          </p>
+        ),
+      };
+    case 'ATTACHING':
+      return { title: 'Attaching…', body: <p>Waiting for Qt to confirm the reparenting.</p> };
+    case 'DETACHING':
+      return { title: 'Detaching…', body: <p>Restoring the standalone window.</p> };
+    case 'ATTACHED':
+      return {
+        title: 'Embedded window is hidden',
+        body: <p>Press <code>Show</code> to bring the native host window back.</p>,
+      };
+    case 'EXITED':
+      return {
+        title: 'Qt process has exited',
+        body: <p>The shell is still healthy. Press <code>Launch Qt</code> to start a new process.</p>,
+      };
+    case 'ERROR':
+      return {
+        title: 'Native operation failed',
+        body: <p>{snapshot.error ?? 'See the event log for details.'}</p>,
+      };
+    default:
+      return { title: snapshot.state, body: <p /> };
+  }
+}
+
+export function Workspace({
+  snapshot,
+  busy,
+  onAction,
+  onBounds,
+  onFocusRequest,
+}: WorkspaceProps): ReactElement {
+  const showPlaceholder = !snapshot.attached || !snapshot.hostVisible;
+  const placeholder = placeholderFor(snapshot);
+
+  return (
+    <div className="workspace">
+      <DemoToolbar snapshot={snapshot} busy={busy} onAction={onAction} />
+
+      <div className="workspace__surface">
+        <NativeView onBounds={onBounds} onFocusRequest={onFocusRequest} />
+
+        {showPlaceholder ? (
+          <div className="workspace__placeholder">
+            <h2>{placeholder.title}</h2>
+            {placeholder.body}
+          </div>
+        ) : null}
+
+        {snapshot.attached && snapshot.hostVisible ? (
+          <div className="workspace__overlay-tag">
+            native host {snapshot.hostHwnd} · qt child {snapshot.qtHwnd}
+            {snapshot.childClientSize
+              ? ` · ${snapshot.childClientSize.width}×${snapshot.childClientSize.height}px`
+              : ''}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

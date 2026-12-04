@@ -1,0 +1,33 @@
+{
+  "name": "windows-native-embed-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Windows POC: embed an independent Qt Widgets process inside an Electron workspace using Win32 SetParent.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1",
+    "build:fast": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -SkipQt",
+    "dev": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1",
+    "clean": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/clean.ps1",
+    "doctor": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/doctor.ps1",
+    "dpi": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dpi-check.ps1",
+    "package": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1",
+    "test": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1",
+    "typecheck": "tsc -p packages/win32-host/tsconfig.json --noEmit && tsc -p apps/electron-shell/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "electron": "38.8.6",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.24.2",
+    "node-gyp": "^11.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.2"
+  }
+}

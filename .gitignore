@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# TypeScript / bundler output
+dist/
+*.tsbuildinfo
+
+# Native addon build output
+packages/win32-host/build/
+*.node
+*.pdb
+*.ilk
+*.exp
+
+# Qt / CMake build output
+apps/qt-demo/build/
+apps/qt-demo/out/
+CMakeFiles/
+CMakeUserPresets.json
+
+# Build artifacts (generated demos, deployed Qt runtimes, packaged app)
+artifacts/*
+!artifacts/.gitkeep
+!artifacts/screenshots/
+!artifacts/test-report/
+
+# Editor / OS noise
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.log
+
+# Scratch space for protocol/geometry debugging (never part of the deliverable)
+.tmp/
