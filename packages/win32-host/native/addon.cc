@@ -196,13 +196,21 @@ bool ReadBounds(napi_env env, napi_value value, CssBounds* out,
 
 host::RectPx ToPhysical(const CssBounds& css, UINT dpi, double* usedScale,
                         bool* dprMismatch) {
-  const double scale = static_cast<double>(dpi) / 96.0;
+  const double hostScale = static_cast<double>(dpi) / 96.0;
+  // CSS pixels are defined by the renderer's devicePixelRatio, and that is what the
+  // browser actually laid the page out with. The host window's own DPI is only a
+  // fallback: they normally agree, but Chromium can report a different ratio (forced
+  // DSF, a window dragged between differently scaled monitors, page zoom). Sizing the
+  // native child from the host DPI in that case leaves it too small and the embedded
+  // UI is silently clipped.
+  const double scale =
+      css.hasDevicePixelRatio ? css.devicePixelRatio : hostScale;
   if (usedScale != nullptr) {
     *usedScale = scale;
   }
   if (dprMismatch != nullptr) {
     *dprMismatch = css.hasDevicePixelRatio &&
-                   std::fabs(css.devicePixelRatio - scale) > 0.01;
+                   std::fabs(css.devicePixelRatio - hostScale) > 0.01;
   }
 
   host::RectPx rect;
@@ -473,6 +481,71 @@ napi_value Focus(napi_env env, napi_callback_info info) {
   return result;
 }
 
+// raise(hostHwnd: string) -> { hostHwnd, raised: boolean, above: string }
+napi_value Raise(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1] = {nullptr};
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok ||
+      argc < 1) {
+    return Throw(env, "raise(hostHwnd) requires 1 argument");
+  }
+
+  host::PruneDeadHosts();
+
+  HWND hostHwnd = nullptr;
+  std::string error;
+  if (!ParseHwndArg(env, argv[0], &hostHwnd, &error)) {
+    return Throw(env, "raise: " + error);
+  }
+  host::HostWindow* hostWindow = host::Find(hostHwnd);
+  if (hostWindow == nullptr) {
+    return Throw(env, "raise: unknown or destroyed host " +
+                          w32::FormatHwnd(hostHwnd));
+  }
+
+  const bool raised = host::RaiseToTop(hostWindow);
+  napi_value result = MakeObject(env);
+  SetString(env, result, "hostHwnd", w32::FormatHwnd(hostWindow->hwnd));
+  SetBool(env, result, "raised", raised);
+  // Reported so the caller can tell "already on top" from "reordered".
+  SetString(env, result, "above",
+            w32::FormatHwnd(::GetWindow(hostWindow->hwnd, GW_HWNDPREV)));
+  return result;
+}
+
+// hitTest(hostHwnd: string) -> { hwnd, className, isChild, isHost, * }
+napi_value HitTest(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1] = {nullptr};
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok ||
+      argc < 1) {
+    return Throw(env, "hitTest(hostHwnd) requires 1 argument");
+  }
+
+  host::PruneDeadHosts();
+
+  HWND hostHwnd = nullptr;
+  std::string error;
+  if (!ParseHwndArg(env, argv[0], &hostHwnd, &error)) {
+    return Throw(env, "hitTest: " + error);
+  }
+  host::HostWindow* hostWindow = host::Find(hostHwnd);
+  if (hostWindow == nullptr) {
+    return Throw(env, "hitTest: unknown or destroyed host " +
+                          w32::FormatHwnd(hostHwnd));
+  }
+
+  std::string className;
+  HWND hit = host::WindowAtClientCentre(hostWindow, &className);
+  napi_value result = MakeObject(env);
+  SetString(env, result, "hwnd", w32::FormatHwnd(hit));
+  SetString(env, result, "className", className);
+  SetBool(env, result, "isHost", hit != nullptr && hit == hostWindow->hwnd);
+  SetBool(env, result, "isChild", hit != nullptr && hit == hostWindow->child);
+  SetString(env, result, "childHwnd", w32::FormatHwnd(hostWindow->child));
+  return result;
+}
+
 // getInfo(hostHwnd: string) -> NativeHostInfo
 napi_value GetInfo(napi_env env, napi_callback_info info) {
   size_t argc = 1;
@@ -674,6 +747,9 @@ napi_value Init(napi_env env, napi_value exports) {
       {"setVisible", nullptr, SetVisible, nullptr, nullptr, nullptr, napi_default,
        nullptr},
       {"focus", nullptr, Focus, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"raise", nullptr, Raise, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"hitTest", nullptr, HitTest, nullptr, nullptr, nullptr, napi_default,
+       nullptr},
       {"getInfo", nullptr, GetInfo, nullptr, nullptr, nullptr, napi_default,
        nullptr},
       {"destroy", nullptr, Destroy, nullptr, nullptr, nullptr, napi_default,

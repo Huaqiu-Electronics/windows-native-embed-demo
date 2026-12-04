@@ -28,6 +28,7 @@
 param(
     [switch]$NoBuild,
     [switch]$KeepScreenshots,
+    [switch]$SkipInputCheck,
     [string]$QtDir = ''
 )
 
@@ -108,6 +109,33 @@ $data.steps += [pscustomobject]@{
     detail    = $orphanDetail
     error     = if ($orphanOk) { $null } else { "$($orphans.Count) qt-demo process(es) survived shutdown" }
     source    = 'scripts/test.ps1'
+}
+
+# AC-09 is the one criterion the app cannot judge from the inside: pressing a real
+# mouse button inside the native child window needs a second process. It gets its own
+# run and its own step so the in-app evidence and the real-input evidence stay
+# separate instead of one hiding a failure in the other.
+if (-not $SkipInputCheck) {
+    Write-Step 'Verifying real pointer and keyboard input (AC-09, external)'
+    $inputReport = Join-Path $reports 'input-check.json'
+    Remove-Item -LiteralPath $inputReport -ErrorAction SilentlyContinue
+    $inputArgs = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'input-check.ps1'), '-NoBuild')
+    & pwsh @inputArgs
+    $inputExit = $LASTEXITCODE
+    $inputOk = $inputExit -eq 0
+    $inputDetail = $null
+    if (Test-Path -LiteralPath $inputReport) {
+        $inputDetail = Get-Content -LiteralPath $inputReport -Raw | ConvertFrom-Json
+    }
+    $data.steps += [pscustomobject]@{
+        id        = 'AC-09'
+        criterion = 'AC-09'
+        title     = 'Real mouse click and real keystrokes reach the embedded Qt widgets'
+        ok        = $inputOk
+        detail    = $inputDetail
+        error     = if ($inputOk) { $null } else { "scripts/input-check.ps1 exited with $inputExit" }
+        source    = 'scripts/input-check.ps1'
+    }
 }
 $data.summary.total = $data.steps.Count
 $data.summary.passed = ($data.steps | Where-Object { $_.ok }).Count

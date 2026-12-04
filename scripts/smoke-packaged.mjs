@@ -62,9 +62,18 @@ const evaluate = async (expression) => {
 };
 
 await evaluate(`
-  const tab = [...document.querySelectorAll('.tab')].find((b) => b.textContent.includes('Qt Workspace'));
-  if (tab) { tab.click(); }
-  await new Promise((r) => setTimeout(r, 1500));
+  // findPage() resolves as soon as a page target exists, which is before React has
+  // mounted. Waiting for the tab instead of a fixed delay is what makes a cold
+  // packaged start reliable: without it the click hits nothing, the native view is
+  // never mounted, and the workspace is never measured.
+  let tab = null;
+  for (let i = 0; i < 60 && tab === null; i += 1) {
+    tab = [...document.querySelectorAll('.tab')].find((b) => b.textContent.includes('Qt Workspace')) ?? null;
+    if (tab === null) await new Promise((r) => setTimeout(r, 250));
+  }
+  if (tab === null) throw new Error('the Qt Workspace tab never appeared');
+  tab.click();
+  await new Promise((r) => setTimeout(r, 500));
 `);
 
 const launched = await evaluate(`
@@ -81,11 +90,25 @@ if (!launched) {
 }
 
 const attached = await evaluate(`
-  const result = await window.embedApi.attach();
-  await new Promise((r) => setTimeout(r, 2000));
+  // The shell refuses to attach before the renderer has reported the workspace
+  // rectangle, and a packaged start is slower than a repo start. Wait for the
+  // measurement instead of guessing a delay, and retry once if the first attempt
+  // still loses the race.
+  for (let i = 0; i < 40; i += 1) {
+    const s = await window.embedApi.getSnapshot();
+    if (s.workspace && s.workspace.width > 0 && s.workspace.height > 0) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  let result = await window.embedApi.attach();
+  for (let attempt = 0; attempt < 3 && result.state !== 'ATTACHED'; attempt += 1) {
+    await new Promise((r) => setTimeout(r, 800));
+    result = await window.embedApi.attach();
+  }
+  // Long enough for the embedded UI to finish its post-attach repaint passes; a
+  // screenshot taken before that shows only the clock.
+  await new Promise((r) => setTimeout(r, 3500));
   const snapshot = await window.embedApi.getSnapshot();
-  return JSON.stringify({ state: result.state, error: result.error, host: snapshot.hostHwnd, qt: snapshot.qtHwnd });
-`);
+  return JSON.stringify({ state: result.state, error: result.error, host: snapshot.hostHwnd, qt: snapshot.qtHwnd });`);
 
 ws.close();
 process.stdout.write(attached);

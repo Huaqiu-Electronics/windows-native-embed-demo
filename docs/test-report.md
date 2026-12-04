@@ -5,18 +5,19 @@ can be asserted from inside the application is asserted by the demo's own pass
 (`--demo-autotest`); everything that cannot is checked by a script that stands outside the
 process, and the report says which is which.
 
-**Result: all criteria demonstrated.** 16/16 steps in the automated pass (which folds five
-criteria pairs into combined steps, see the map), plus the packaged build and four DPI
-configurations.
+**Result: all criteria demonstrated.** 17/17 steps — the 15 in-app steps, plus AC-15
+(orphan check, judged after the shell exits) and a second AC-09 step that presses a real
+mouse button and types real keystrokes into the embedded Qt window.
 
 | | |
 | --- | --- |
 | Date | 2026-12-04 |
-| Automated pass | 16/16, 38 s wall clock |
-| Report file | `artifacts/test-report/autotest-2026-12-04T04-19-21-704Z.json` |
+| Automated pass | 17/17, ~45 s wall clock |
+| Report file | `artifacts/test-report/autotest-2026-12-04T14-01-05-527Z.json` |
+| Real-input check | 5/5, `artifacts/test-report/input-check.json` |
 | Packaged build | PASS — smoke test reached `ATTACHED` |
 | DPI matrix | 4/4, `artifacts/test-report/dpi-scaling.json` |
-| Screenshots | `artifacts/screenshots/01..12`, `dpi-100/125/150/200` |
+| Screenshots | `artifacts/screenshots/01..13`, `dpi-100/125/150/200` |
 
 ## 1. Environment
 
@@ -29,55 +30,59 @@ Recorded by the run itself (`environment` block of the JSON report):
 | Qt | 6.8.3, `msvc2022_64` |
 | Toolchain | MSVC 14.51.36231 (VS 18 Community), CMake 3.31.5, Ninja 1.12.1 |
 | pnpm / node-gyp | 11.28.5 / 11.5.0 |
-| Display | one monitor, 1920×1080, 100%, 96 DPI |
+| Display | one monitor, 1920×1080 physical, **125 % scaling, 120 DPI** |
 
-The single-monitor fact matters: it is the reason AC-17 can only be partially
-demonstrated here (see §5).
+The scaling is part of the environment now, not a simulation: this desktop runs at 125 %,
+so every run in this report crosses the CSS-pixel → physical-pixel boundary for real
+(`hostDpi 120`, `scaleFactor 1.25`). The one remaining single-monitor limitation is the
+reason AC-17 can only be partially demonstrated (see §5.1).
 
 ## 2. How to reproduce
 
 ```
 pnpm install
 pnpm build
-pnpm test          # 16 acceptance steps, screenshots, exit code 0
+pnpm test          # 17 acceptance steps, screenshots, exit code 0
+pnpm input-check   # real mouse click + real keystrokes into the embedded window
 pnpm dpi           # 100 / 125 / 150 / 200 % matrix
 pnpm package -- -SmokeTest
 ```
 
-`pnpm test` deletes the previous screenshots, runs the pass, checks AC-15 from outside,
-and exits `0` (all pass), `2` (a criterion failed) or `1` (the run could not be executed).
-The app owns the pass/fail verdict; the script only reads the JSON the app wrote and
-appends its own AC-15 finding to it, so console and document cannot drift apart.
+`pnpm test` deletes the previous screenshots, runs the in-app pass, checks AC-15 from
+outside, runs the real-input check, and exits `0` (all pass), `2` (a criterion failed) or
+`1` (the run could not be executed). The app owns the pass/fail verdict; the scripts only
+append their own findings to the same report, so console and document cannot drift apart.
+`-SkipInputCheck` leaves the external input step out (useful on a locked desktop).
 
 ## 3. Coverage map
 
 | AC | Verdict | Judged by | Evidence |
 | --- | --- | --- | --- |
-| AC-01 Electron starts independently | PASS | in-app | `01-electron-home.png`, window bounds 320,86 1280×860 |
-| AC-02 Qt runs as a separate process | PASS | in-app | PID 10708, HWND `0x00820644`, spawned by the shell |
-| AC-03 Qt runs standalone | PASS | in-app | `parentHwnd 0x0`, class `Qt683QWindowIcon`, `02-qt-standalone-from-shell.png` |
-| AC-04 Qt embedded in the workspace | PASS | in-app | state `ATTACHED`, `03-qt-embedded.png` |
-| AC-05 Qt HWND is a real child of the host | PASS | in-app (same step) | `GetParent(child) == host`, `isTopLevel=false` |
-| AC-06 Resize propagates | PASS | in-app | client 1250×517 → 1030×325 on both sides, `04-qt-embedded-resized.png` |
-| AC-07 Tab switch hides, does not kill | PASS | in-app | `hostVisible=false`, PID alive, `05-tab-switch-other.png` |
+| AC-01 Electron starts independently | PASS | in-app | window `0x680DE4` 1280×816 at 128,0, `01-electron-home.png` |
+| AC-02 Qt runs as a separate process | PASS | in-app | PID 36476, HWND `0x00200da0`, spawned by the shell |
+| AC-03 Qt runs standalone | PASS | in-app | `parentHwnd 0x0`, class `Qt683QWindowIcon`, style `0x96CF0000`, `02-qt-standalone-from-shell.png` |
+| AC-04 Qt embedded in the workspace | PASS | in-app | `ATTACHED`, child `0x00200da0` in host `0x330E16`, `03-qt-embedded.png` |
+| AC-05 Qt HWND is a real child of the host | PASS | in-app (same step) | `isChildOfHost true`, `isTopLevel false`, live `GetParent` |
+| AC-06 Resize propagates | PASS | in-app | client 1563×559 → 1288×375 on both sides, `04-qt-embedded-resized.png` |
+| AC-07 Tab switch hides, does not kill | PASS | in-app | `hostVisible=false`, process running, state `ATTACHED`, `05-tab-switch-other.png` |
 | AC-08 Returning restores visibility | PASS | in-app | `hostVisible=true`, `06-tab-switch-back.png` |
-| AC-09 Qt receives focus | PASS | in-app (focus) + manual (input) | `focus moved to 0x820644`, Qt answered the ping |
-| AC-10 Controls stay functional | PASS | manual (see §5.3) | clock/counter/scroll/editor exercised by hand |
-| AC-11 Detach returns to standalone | PASS | in-app | `parentHwnd 0x0`, `isTopLevel=true`, `07-qt-detached*.png` |
+| AC-09 Qt receives focus and input | PASS | in-app + external | hit-test lands on `Qt683QWindowIcon`, `focus moved to 0x200DA0`, plus a real click and real typing (§4.5), `13-input-routing.png` |
+| AC-10 Controls stay functional | PASS | external (real input) | counter 0→1 and text field 0→5 characters while embedded, `13-input-routing.png` |
+| AC-11 Detach returns to standalone | PASS | in-app | `parentHwnd 0x0`, `isTopLevel true`, geometry 1368×997 restored, `07-qt-detached*.png` |
 | AC-12 Reattach after detach | PASS | in-app | `parentHwnd == host`, `08-qt-reattached.png` |
-| AC-13 Restart after termination | PASS | in-app | new PID 27040, `ATTACHED`, `10-restarted-and-reattached.png` |
-| AC-14 Unexpected termination is survivable | PASS | in-app | `force terminating Qt`, shell alive, `EXITED`, `09-after-qt-killed.png` |
+| AC-13 Restart after termination | PASS | in-app | new PID, `ATTACHED`, `10-restarted-and-reattached.png` |
+| AC-14 Unexpected termination is survivable | PASS | in-app | forced kill, shell alive, state `EXITED`, `09-after-qt-killed.png` |
 | AC-15 No orphaned Qt after shutdown | PASS | external script | `Get-Process qt-demo` → 0 processes |
-| AC-16 DPI at 100/125/150/200 % | PASS | `scripts/dpi-check.ps1` | `dpi-scaling.json`, `dpi-*.png` |
+| AC-16 DPI at 100/125/150/200 % | PASS | `scripts/dpi-check.ps1` | 4/4, `dpi-scaling.json`, `dpi-*.png` |
 | AC-17 Moving between scaled monitors | PARTIAL | argument, not measurement | see §5.1 |
 | AC-18 Meaningful native errors | PASS | in-app | `resize: unknown or destroyed host 0xDEADBEEF` |
-| AC-19 Modal dialogs and context menus | PASS | in-app (dialog) + manual (menu) | style `0x96CC0000`, owner = shell HWND, `12-qt-modal-dialog.png` |
-| AC-20 Buildable and runnable as documented | PASS | packaged smoke test | `11-packaged-app.png` |
+| AC-19 Modal dialogs and context menus | PASS | in-app (dialog) + manual (menu) | dialog `0x112082A`, style `0x96CC0000`, owner = shell `0x680DE4`, `12-qt-modal-dialog.png` |
+| AC-20 Buildable and runnable as documented | PASS | packaged smoke test | `state=ATTACHED`, `11-packaged-app.png` |
 
-Five criteria are asserted inside a neighbouring step rather than in a step of their own:
-AC-05 inside AC-04 (`GetParent` is the same call), AC-10 inside AC-09 (focus is only
-meaningful if the widgets respond), AC-17 inside AC-16 (same snapshot, different monitor
-configuration), and AC-15 outside the process entirely.
+Four criteria are asserted inside a neighbouring step rather than in a step of their own:
+AC-05 inside AC-04 (`GetParent` is the same call), AC-10 across AC-09 and the external
+input check, AC-17 inside AC-16 (same snapshot, different monitor configuration), and AC-15
+outside the process entirely.
 
 ## 4. What each step actually proves
 
@@ -87,8 +92,8 @@ The shell opens before any Qt process exists — the workspace shows its empty s
 event log has no `qt` lines. `launch` spawns `qt-demo.exe` as a peer process; the child
 prints `ready pid=… hwnd=… awareness=per-monitor-v2 channel=json-lines` on stdout, which is
 the only handshake. At that point the Qt window is an ordinary top-level window:
-`parentHwnd 0x0`, `ownerHwnd 0x0`, style `0x96CF0000` (visible, overlapped), client area
-1080×760. Nothing about it is Electron-specific yet.
+`parentHwnd 0x0`, `ownerHwnd 0x0`, style `0x96CF0000`, window 1368×997, client 1350×950 at
+125 %. Nothing about it is Electron-specific yet.
 
 The same executable also runs on its own with no shell in sight — that is the AC-03 claim,
 and it is why the Qt app is written to work with a missing `stdin` (it simply never enters
@@ -99,14 +104,13 @@ embedded mode).
 ### 4.2 Embedding (AC-04, AC-05)
 
 `attach` sends `attach <hostHwnd>`; Qt calls `SetParent`, switches to
-`WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`, drops the frame and resizes.
-The step then asks the native addon to describe the child and checks the answer rather than
-the intent:
+`WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`, drops the frame and resizes. The step then
+asks the native addon to describe the child and checks the answer rather than the intent:
 
 ```
-parentHwnd 0x4F0206   hostAlive true   childAlive true
+parentHwnd 0x330E16   hostAlive true   childAlive true
 isChildOfHost true    isTopLevel false
-windowRect 335,231 1250x517   awareness per-monitor-v2   dpi 96
+windowRect 179,180 1563x594   awareness per-monitor-v2   dpi 120
 ```
 
 `isTopLevel=false` and a live `GetParent` that equals the host HWND are the whole
@@ -114,14 +118,24 @@ criterion: a failed `SetParent` would still leave a visible window on screen, wh
 exactly the trap §18 warns about ("do not assume a successful launch means successful
 embedding").
 
+The attach path also runs a hit test immediately after registering the child and records it
+in the event log — `workspace hit-test -> Qt683QWindowIcon`. That line exists because the
+first version of this demo embedded the window correctly and still could not be clicked
+(§6.5).
+
 ![Qt embedded in the Electron workspace](../artifacts/screenshots/03-qt-embedded.png)
 
 ### 4.3 Resize (AC-06)
 
-The renderer's `ResizeObserver` reports the workspace in CSS pixels plus
-`devicePixelRatio`; the addon converts once, using the host's real DPI. Shrinking the shell
-window to 1060×700 moved both client areas to 1030×325 in lockstep, and the Qt UI reflowed
-into a scroll area instead of being squeezed (that failure mode was a real defect — §6.2).
+The renderer's `ResizeObserver` reports the workspace in CSS pixels plus the renderer's
+`devicePixelRatio`; the addon converts once, **using that ratio**, because it is the ratio
+the page was laid out with. Shrinking the shell window to 1060×700 moved both client areas
+to 1288×375 in lockstep, and the Qt UI reflowed into a scroll area instead of being
+squeezed (that failure mode was a real defect — §6.2).
+
+Using the renderer ratio instead of the host's own DPI is a fix from this round (§6.9): at
+a forced 150 % the page was laid out at 1.5 while the host DPI said 1.25, and sizing the
+native window from the host DPI left the Qt UI clipped to two thirds of the workspace.
 
 ![Resized](../artifacts/screenshots/04-qt-embedded-resized.png)
 
@@ -133,30 +147,62 @@ detaching. Switching back restores the host and the Qt window is visible again. 
 returned pixels are correct because Qt repaints itself when its host becomes visible again
 (§6.3); without that watchdog the tab came back showing only the clock face.
 
+Chromium re-creates its web-content window on activation, tab switches and navigation, and
+the new window lands *above* the host — which is the mechanism behind §6.5. A 500 ms
+z-order guard in the shell now re-raises the host, so tab switching cannot leave the
+workspace unclickable.
+
 ![Other tab](../artifacts/screenshots/05-tab-switch-other.png)
 ![Back on the Qt tab](../artifacts/screenshots/06-tab-switch-back.png)
 
-### 4.5 Focus (AC-09, AC-10)
+### 4.5 Focus and real input (AC-09, AC-10)
 
-`focus` calls the addon, which sets focus on the child HWND and reports which window
-actually holds it: `focus moved to 0x820644`, matching the Qt HWND, and Qt answered a
-round-trip `ping` with `pong` afterwards — proving the message loop is still pumping while
-embedded. `SetForegroundWindow` is never used (§18), the shell window stays foreground and
-focus is placed inside it.
+Two different questions, answered by two different observers.
 
-Widget-level input is a manual check, because synthesising it would only prove the test
-harness: clicking the counter increments, the clock ticks every second, the event list
-scrolls with the wheel, the notes editor accepts typing and Ctrl+C/Ctrl+V, Tab moves the
-focus ring, and the right-click menu on the notes editor opens and its Copy/Paste/Select
-all items work.
+**Inside the process.** `focus` calls the addon, which sets focus on the child HWND and
+reports which window actually holds it: `focus moved to 0x200DA0`, matching the Qt HWND,
+and Qt answered a round-trip `ping` with `pong` afterwards — the message loop is still
+pumping while embedded. The same step records a hit test of the workspace centre, which
+must land on the Qt child rather than on Chromium's web content.
+
+**Outside the process.** `scripts/input-check.ps1` starts its own shell instance, attaches
+the demo, reads the Qt-side widget trace to learn where the `+` button and the text field
+really are in *physical* pixels, brings the shell to the foreground, and then:
+
+1. moves the real cursor to the `+` button and presses the real left button,
+2. clicks the text field and types `embed` with real key events,
+3. reads the Qt process's own diagnostics to see what the widgets did.
+
+All five checks pass:
+
+```
+PASS shell window is foreground before input        foreground 0x1E0BFC
+PASS the click point belongs to the embedded Qt window   className Qt683QWindowIcon
+PASS the Qt counter reacted to the click            counter 1 (button clicked)
+PASS keyboard focus moved into the embedded Qt window    focusClassName Qt683QWindowIcon
+PASS the Qt text field received the keystrokes      expectedLength 5, observedLength 5
+```
+
+![Real click and real typing inside the embedded window](../artifacts/screenshots/13-input-routing.png)
+
+The screenshot is the human-readable form of the same evidence: counter `1`, the text field
+holding `embed`, `Text length: 5`, and the event log showing `WM_KEYDOWN` / `WM_CHAR` /
+`text input length=5` arriving from the Qt process.
+
+Getting there required three fixes that no amount of IPC-level testing would have found —
+see §6.5 (z-order), §6.6 (keyboard focus across the process boundary) and §6.7 (IME
+context). A fourth problem was in the harness, not the product: `SendInput` reports every
+event as accepted on this machine and delivers nothing, while the older `keybd_event`
+works. The script uses `keybd_event` and records the foreground window before and after the
+gesture so a stolen foreground cannot masquerade as a dropped keystroke.
 
 ### 4.6 Detach and reattach (AC-11, AC-12)
 
 `detach` restores the saved style, clears the parent and re-applies the frame, then
 confirms with a snapshot: `parentHwnd 0x0`, `isTopLevel=true`, original geometry restored
-(1096×799 at 412,105). The workspace falls back to its empty state. `attach` afterwards
-returns `isChildOfHost=true` at the workspace's current size — the second attach takes the
-resized rectangle, not the first one.
+(1368×997). The workspace falls back to its empty state. `attach` afterwards returns
+`isChildOfHost=true` at the workspace's current size — the second attach takes the resized
+rectangle, not the first one.
 
 ![Detached](../artifacts/screenshots/07-qt-detached.png)
 ![Reattached](../artifacts/screenshots/08-qt-reattached.png)
@@ -166,7 +212,7 @@ resized rectangle, not the first one.
 The pass force-terminates the Qt process (`expected=true`, so the exit is not a failure).
 The state machine goes `ATTACHED → EXITED`, the renderer shows "Qt process has exited"
 instead of a stale rectangle, and the shell is untouched. `launch` then starts a new
-process (PID 27040) and `attach` puts it back in the same workspace.
+process and `attach` puts it back in the same workspace.
 
 AC-15 cannot be judged from inside a process that has just exited, so `scripts/test.ps1`
 checks it from outside after the shell is gone: `Get-Process qt-demo` returns nothing, and
@@ -179,34 +225,35 @@ and is documented in the README.
 
 ### 4.8 DPI (AC-16, AC-17)
 
-The in-app assertion at 100 %:
+The in-app assertion, on this 125 % desktop:
 
 ```
-hostDpi 96   hostScaleFactor 1   rendererDevicePixelRatio 1   dprMatchesHost true
+hostDpi 120   hostScaleFactor 1.25   rendererDevicePixelRatio 1.25   dprMatchesHost true
 hostAwareness per-monitor-aware   qtAwareness per-monitor-v2
-screens: one, 1920x1080, scaleFactor 1
+screens: one, 1536x864 logical, scaleFactor 1.25
 ```
 
 Note the asymmetry, which is the interesting part: Electron's window is
 `per-monitor-aware` (v1) while Qt 6 is `per-monitor-v2`. The addon does not assume they
-agree — it converts CSS pixels using the host DPI and then *checks* the result against the
-renderer's `devicePixelRatio`, reporting `dprMatchesHost`. A mismatch would be visible in
-the report instead of showing up as a one-pixel seam years later.
+agree — it converts CSS pixels with the renderer's ratio and then *reports* the host's
+factor next to it (`dprMatchesHost`), so a disagreement is visible in the report instead of
+becoming a one-pixel seam years later.
 
-`pnpm dpi` then runs the shell four times with Chromium's `--force-device-scale-factor`
-and compares three independent measurements of the same rectangle: the DOM
-(`workspaceCss`), the host client area, and the Qt child client area.
+`pnpm dpi` then runs the shell four times with Chromium's `--force-device-scale-factor` and
+compares three independent measurements of the same rectangle: the DOM (`workspaceCss`),
+the host client area, and the Qt child client area.
 
-| scale | renderer dpr | workspace CSS | host client | Qt child client | match | screenshot |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1.00 | 1 | 1250×517 | 1250×517 | 1250×517 | yes | `dpi-100.png` |
-| 1.25 | 1.25 | 1250×486 | 1250×486 | 1250×486 | yes | `dpi-125.png` |
-| 1.50 | 1.50 | 1251×347 | 1251×347 | 1251×347 | yes | `dpi-150.png` |
-| 2.00 | 2 | 930×141 | 930×141 | 930×141 | yes | `dpi-200.png` |
+| scale | renderer dpr | host dpi | workspace CSS | host client | Qt child client | match | screenshot |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1.00 | 1 | 120 | 1250×489 | 1250×489 | 1250×489 | yes | `dpi-100.png` |
+| 1.25 | 1.25 | 120 | 1250×447 | 1563×559 | 1563×559 | yes | `dpi-125.png` |
+| 1.50 | 1.50 | 120 | 1251×311 | 1877×467 | 1877×467 | yes | `dpi-150.png` |
+| 2.00 | 2 | 120 | 930×107 | 1860×214 | 1860×214 | yes | `dpi-200.png` |
 
-All four pass. The heights shrink because Chromium lays the page out in the same physical
-window at a larger CSS scale — the content genuinely has less room, which is why the
-screenshots at 150 % and 200 % show a cramped but correctly scaled Qt UI with scrollbars.
+All four pass. The expected client size is `workspaceCss × rendererDevicePixelRatio`
+(±1 px of rounding); when the renderer ratio and the host DPI disagree — every row except
+1.25 here — the native window follows the *renderer*, because that is what the page was
+laid out with, and the mismatch is reported as `dprMatchesHost: false`.
 
 ![150 % device scale](../artifacts/screenshots/dpi-150.png)
 
@@ -224,9 +271,9 @@ stays responsive). Because Windows modality depends on ownership, the dialog sta
 top-level popup owned by a live window rather than being reparented into the workspace:
 
 ```
-dialog 0x003B0208  class Qt683QWindowIcon  style 0x96CC0000
-popup true   child false   owner 0x00C20704 (Chrome_WidgetWin_1, the shell)
-mainQtHwnd 0x00820644   ownerIsEmbeddedWindow false   ownerIsElectronWindow true
+dialog 0x0112082A  class Qt683QWindowIcon  style 0x96CC0000
+popup true   child false   owner 0x680DE4 (Chrome_WidgetWin_1, the shell)
+mainQtHwnd 0x00200DA0   ownerIsEmbeddedWindow false   ownerIsElectronWindow true
 ```
 
 A subtlety worth recording: when Qt is embedded, Qt re-owns the dialog to the *shell's*
@@ -239,25 +286,27 @@ windows.
 ![Qt modal dialog](../artifacts/screenshots/12-qt-modal-dialog.png)
 
 The context menu in the notes editor is a `QMenu` with `Qt::CustomContextMenu`, so it is a
-native Qt popup, not a Win32 `HMENU`. It was exercised manually (right-click → Copy /
-Paste / Select all); it is not part of the automated pass because driving a popup menu
-through synthetic input would test the harness rather than the integration.
+native Qt popup, not a Win32 `HMENU`. It was exercised by hand (right-click → Copy / Paste
+/ Select all); it is not part of the automated pass because driving a popup menu through
+synthetic input would test the harness rather than the integration.
 
 ### 4.11 Packaging (AC-20)
 
 `pnpm package -- -SmokeTest` produces `artifacts/packaged/win-unpacked/Native Embed Demo.exe`
-with `resources/qt-demo/` (25 files, 52.3 MB, deployed by `windeployqt`) and
-`resources/native/win32_host.node`. The smoke test starts the packaged executable with a
-debug port, drives the UI over CDP until the state is `ATTACHED`, screenshots the shell's
+with `resources/qt-demo/` (deployed by `windeployqt`) and `resources/native/win32_host.node`.
+The smoke test starts the packaged executable with a debug port, waits for the Qt Workspace
+tab to mount, drives the UI over CDP until the state is `ATTACHED`, screenshots the shell's
 top-level window and kills it:
 
 ```
-state=ATTACHED  host=0x53082E  qt=0x007b030a
-11-packaged-app.png (1280 x 860 at 320,86)
+state=ATTACHED  host=0x0E0DF6  qt=0x000e0dae
+11-packaged-app.png (1600 x 1020 at 160,0)
 ```
 
 That screenshot is the AC-20 evidence: the packaged build renders the embedded Qt UI with
-no developer Qt installation on `PATH` and no Node.js involved.
+no developer Qt installation on `PATH` and no Node.js involved. It is taken ~3.5 s after
+attach on purpose — the post-attach repaint passes have to finish, or the picture shows only
+the clock (§6.8).
 
 ![Packaged application](../artifacts/screenshots/11-packaged-app.png)
 
@@ -268,32 +317,31 @@ boundary of what was measured.
 
 ### 5.1 AC-17 is argued, not measured
 
-The machine has one 1920×1080 monitor at 96 DPI. There is no second monitor with a
-different scale factor, so "move the window between differently scaled monitors" was not
-performed. What *is* established: the host window is `per-monitor-aware`, the addon
-recomputes pixels from the host's current DPI on every bounds update rather than caching a
-scale, Qt 6 is `per-monitor-v2` and handles `WM_DPICHANGED` itself, and the four simulated
-scale factors all produce three-way agreement. The remaining risk is the transition
-itself — a `WM_DPICHANGED` arriving mid-embed — which is handled in code (`resize` recalculates
-from the host DPI each time) but not observed on real hardware.
+The machine has one 1920×1080 monitor, now running at 125 %. There is no second monitor
+with a different scale factor, so "move the window between differently scaled monitors" was
+not performed. What *is* established: the host window is `per-monitor-aware`, the addon
+recomputes the native rectangle from the renderer's ratio on every bounds update rather
+than caching a scale, Qt 6 is `per-monitor-v2` and handles `WM_DPICHANGED` itself, the real
+125 % desktop works end to end, and the four simulated scales all agree three ways. The
+remaining risk is the transition itself — a `WM_DPICHANGED` arriving mid-embed.
 
-### 5.2 DPI above 100 % is simulated
+### 5.2 The simulated scales are renderer-only
 
-`--force-device-scale-factor` changes Chromium's scale factor, not the OS DPI. The host
-HWND therefore still reports `hostDpi 96` and `hostScaleFactor 1` in all four runs, while
-the renderer reports 1.25/1.5/2. This exercises the conversion path and the layout at
-different pixel ratios, but it is not the same as a monitor whose real DPI is 144. The
-`dpiMatchesHost` check compares renderer DPR against the host's scale factor, so at a real
-125 % monitor the two would agree at 1.25 instead of the renderer being scaled
-independently.
+`--force-device-scale-factor` changes Chromium's scale factor, not the OS DPI. In those runs
+the host HWND keeps reporting `dpi 120 / scale 1.25` while the renderer reports 1.0, 1.5 or
+2.0, and `dprMatchesHost` is false — deliberately, since that mismatch is exactly what the
+run is meant to exercise. It is not the same as a monitor whose real DPI is 144.
 
-### 5.3 Keyboard and mouse are checked by hand
+### 5.3 What the input check does not cover
 
-The automated pass proves focus reaches the Qt child and that Qt's event loop answers. It
-does not synthesise clicks, wheel events, or keystrokes into the embedded window. IME
-composition, drag-and-drop from Explorer, clipboard round-trips with Electron's UI, and
-accessibility (UIA tree across the process boundary) were not tested at all. These are the
-most likely places for a real deployment to surprise someone.
+Real clicks and real keystrokes reach the embedded widgets (§4.5), but the check stops
+there. Not tested: CJK text entry through IME composition (the IME context is created for
+the child, §6.7, and Latin typing works with the IME active, but a commit of composed
+Chinese text was not driven), drag-and-drop from Explorer into the embedded window, a
+clipboard round-trip between the Qt widget and the Electron UI, wheel scrolling in the
+embedded editor, and accessibility — the UIA tree across the process boundary is not
+verified at all. Those are the most likely places for a real deployment to surprise
+someone.
 
 ### 5.4 The compositor switches are mandatory and costly
 
@@ -311,7 +359,16 @@ dialogs do appear, because they are owned top-level popups. This is the behaviou
 from a workspace tab, but it means the Qt app loses its independent identity in the task
 switcher while embedded.
 
-### 5.6 Convenience over hardening
+### 5.6 The shell now owns the z-order of a foreign window
+
+Keeping the host above Chromium's web-content window requires an active guard (§6.5): a
+500 ms timer plus a raise on every geometry and visibility change. That is a workaround for
+a browser behaviour that is not part of any contract — Chromium may re-create its content
+window whenever it likes. A future Chromium could make this cheaper or impossible; the demo
+keeps the `raise`/`hitTest` primitives so the failure is at least observable (the hit-test
+line in the event log turns into a warning).
+
+### 5.7 Convenience over hardening
 
 `asar` is disabled because the `app://` protocol handler reads files with `net.fetch` on
 `file://` URLs, which cannot see inside an archive. Code signing is disabled
@@ -320,7 +377,7 @@ same integrity level as the shell with no sandbox; the trust boundary is "these 
 executables", and a hostile Qt binary would have the shell's privileges. The demo is a POC,
 not a distribution.
 
-### 5.7 Not attempted
+### 5.8 Not attempted
 
 Multiple embedded native windows at once, native windows inside a `BrowserView`/`WebContentsView`,
 touch and pen input, and hibernation/session-restore behaviour were left out — the spec asks
@@ -328,8 +385,8 @@ for the simplest implementation that proves the required behaviour.
 
 ## 6. Defects found while building this
 
-Recorded because they are the evidence for the architecture document, and because two of
-them would have silently produced a demo that "works" in a screenshot and fails in use.
+Recorded because they are the evidence for the architecture document, and because most of
+them would have produced a demo that "works" in a screenshot and fails in use.
 
 ### 6.1 The native child painted into nothing
 
@@ -356,10 +413,16 @@ instead of crumbs. A demo that only ever ran at one window size would never have
 ### 6.3 Losing pixels on resize and tab return
 
 After a surface rebuild Qt believed it had no dirty region and flushed only the parts it
-had touched, so a resized or re-shown window showed fragments. Three targeted repaints fix
-it: `forceFullRepaint()` after attach, the same after `resizeEvent` while embedded, and a
-250 ms visibility watchdog that notices the host going hidden→visible. All three are
-deliberately cheap and idempotent — a full-tree `update()` plus `QWindow::requestUpdate()`.
+had touched, so a resized or re-shown window showed fragments. The fix is a small set of
+targeted repaints: `forceFullRepaint()` after attach, the same after `resizeEvent` while
+embedded, and a 250 ms visibility watchdog that notices the host going hidden→visible. All
+are idempotent — a full-tree `update()` plus `QWindow::requestUpdate()`.
+
+This round added two later passes (600 ms and 1200 ms) to both schedules: the first passes
+can still run before Windows has committed the resized surface, and a screenshot taken a
+few hundred milliseconds after attach showed only the clock. Waiting longer in the test
+would have hidden the problem; fixing the repaint schedule is what makes the window correct
+when a user sees it.
 
 ### 6.4 A crash in the dialog probe, and a race in the test harness
 
@@ -371,10 +434,92 @@ Fixed by taking a local pointer before clearing the member.
 The harness had its own bug: `scripts/test.ps1` invoked `electron.exe` with `&` and then
 looked for the report. `electron.exe` is a GUI-subsystem binary, so the call returned before
 the app had finished, and the report was never there yet — the script reported "no autotest
-report was written by this run" while the app was still running and passing 15/15. The fix
-is to wait on the process handle explicitly (`Start-Process -PassThru` + `WaitForExit`), not
-to poll for the file. Worth remembering: a test harness that races its own subject produces
+report was written by this run" while the app was still running and passing. The fix is to
+wait on the process handle explicitly (`Start-Process -PassThru` + `WaitForExit`), not to
+poll for the file. Worth remembering: a test harness that races its own subject produces
 false negatives that look exactly like product failures.
+
+### 6.5 The window was visible but could not be clicked — z-order
+
+This is the defect the user reported first: *"cannot interact with either the text input or
+the button in Qt while embedded"*.
+
+The evidence was a hit-test grid. After attach, `WindowFromPoint` over the whole workspace
+returned `Chrome_RenderWidgetHostHWND` — Chromium's web-content window — with the *same
+pid* as the shell, while `GetWindow(host, GW_HWNDPREV)` returned that same window. So the
+web content sat above the host in the child z-order and swallowed every click, but it
+carried `WS_EX_TRANSPARENT` (exStyle `0x20`), so it did not hide the Qt pixels. Result: the
+UI was visible and completely dead. That combination — visible but unclickable — is the
+signature of a z-order problem, not an input or focus problem.
+
+The second half of the report, *"only the timer widget remains visible after clicking Focus
+Qt"*, was the same root cause with a nastier trigger: Chromium re-creates its content
+window on activation, tab switch and navigation, and the new window lands on top of the
+host and is no longer transparent. The Qt window was still painting underneath
+(`paint rect=0,0 1250x447` in the log), it was simply covered by a black web surface — which
+is why only the self-updating clock appeared to survive.
+
+Fix, in three layers: the addon gained `raise(hostHwnd)` (with a `GW_HWNDPREV` short-circuit
+so it does not fight Windows when nothing is above) and `hitTest(hostHwnd)`; the shell
+re-raises after create, resize, register, show and focus, and runs a 500 ms guard while the
+host is visible; the attach step now records the hit-test result, warning loudly if web
+content is above the host. The renderer's badge moved out of the absolutely-positioned
+surface into a strip above it, because anything inside the surface is now behind a native
+window by construction.
+
+### 6.6 Typing went to Chromium: focus is per input queue
+
+With clicks working, the counter incremented and typing still did nothing. The cause is
+architectural, not a bug in either app: Windows focus belongs to a thread's input queue, and
+the embedded Qt window lives in a different process from its host. Mouse messages are
+hit-tested and delivered to the child regardless of focus, so clicks worked; keystrokes go
+to the focused window of the *foreground queue*, which was Chromium's web content.
+
+`NativeEmbedding::ensureKeyboardFocus()` joins the two input queues with
+`AttachThreadInput`, calls `SetFocus` on the Qt child, and stays joined while embedded.
+`MainWindow` triggers it on every mouse press and re-asserts it 60/200/500 ms later, because
+activating the shell makes Chromium take focus back on its own schedule. The proof is
+`GetGUIThreadInfo(foreground thread).hwndFocus == Qt683QWindowIcon` while typing, recorded
+by `scripts/input-check.ps1`.
+
+### 6.7 The IME ate the keystrokes
+
+Even with focus correct, a Chinese IME on this desktop turned every injected key into
+`WM_KEYDOWN wParam=229` (`VK_PROCESSKEY`) and kept the composition in a context that
+belongs to a window — and the embedded child had none, so the composition went nowhere and
+no `WM_CHAR` was ever produced. `NativeEmbedding::ensureImeContext()` creates a context for
+the child at attach and at first focus; typing then arrives as ordinary `WM_CHAR` with the
+IME active (verified: `win32 msg=WM_CHAR wParam=100`, `text input length=5`). CJK
+composition itself is still unverified (§5.3).
+
+### 6.8 A half-drawn workspace a moment after attach
+
+After the z-order fix, screenshots taken immediately after attach showed the clock and an
+empty surface — visually the same symptom the user reported, for a different reason. The
+Qt-side repaint passes ran before Windows had committed the new surface, and only widgets
+that update on their own came back. Adding 600 ms and 1200 ms passes fixed it; the packaged
+smoke test also waits for the UI instead of a fixed 2 s, and waits for the tab to mount
+before clicking it (a cold packaged start mounts React after the DevTools page target
+exists, so the old fixed delay clicked nothing and left the workspace unmeasured).
+
+### 6.9 The native window was sized with the wrong scale
+
+The DPI matrix started failing at 150 % and 200 %: the Qt content was clipped to the top of
+the workspace. The addon converted CSS pixels with the *host window's* DPI while Chromium had
+laid the page out with a different `devicePixelRatio`, so the native child was always the
+wrong size whenever those two disagree. `ToPhysical()` now prefers the renderer's ratio and
+falls back to the host DPI only when the renderer reports none; `dprMatchesHost` still
+reports the disagreement, but no longer drives the geometry.
+
+### 6.10 Measuring the widgets is harder than it looks
+
+The input check needs the `+` button's real screen position. The first trace printed
+`mapToGlobal()`, which returns device-independent pixels, and multiplied by the widget's
+`devicePixelRatio` — a mixture that is wrong in both directions once the window has been
+reparented (the trace was also printed before the host shrank it by the height of the new
+badge strip, so the numbers described a geometry that no longer existed). The trace now
+takes the origin from `ClientToScreen()` on the real HWND, prints window-local coordinates
+and physical rectangles together, and is re-emitted 250 ms after every resize.
 
 ## 7. Answer to the final engineering question (§19)
 
@@ -383,13 +528,15 @@ false negatives that look exactly like product failures.
 An independently running Qt Widgets application can be hosted as a first-class workspace
 tab without rewriting it: `SetParent` plus a dedicated host HWND gives a real parent-child
 relationship (`GetParent` verified, `isTopLevel=false`), and the full lifecycle — attach,
-resize, tab hide/show, focus, detach, reattach, crash, restart, shutdown — works with the Qt
-side knowing nothing about Electron beyond a parent HWND string. The packaged build runs
-from a folder with no developer toolchain.
+resize, tab hide/show, focus, click, type, detach, reattach, crash, restart, shutdown —
+works with the Qt side knowing nothing about Electron beyond a parent HWND string. The
+packaged build runs from a folder with no developer toolchain.
 
 The conditions, all evidenced above: the host must give up Chromium's GPU compositing
-(§5.4), the guest must survive being resized far below its preferred size (a `QScrollArea`
-was required here, §6.2), the guest must repaint itself after its surface is rebuilt
-(§6.3), and modality has to stay owned top-level dialogs rather than reparented children
-(§4.10). A guest that cannot be changed at all would fail on the second and third of these
-— that is the honest limit of "without rewriting those applications".
+(§6.1), the host must keep itself above Chromium's re-created web-content window (§6.5), the
+guest must survive being resized far below its preferred size (§6.2), the guest must repaint
+itself after its surface is rebuilt (§6.3, §6.8), keyboard focus and an IME context have to
+be bridged explicitly because focus is per input queue (§6.6, §6.7), and modality has to
+stay owned top-level dialogs rather than reparented children (§4.10). A guest that cannot be
+changed at all would fail on the repaint conditions — that is the honest limit of "without
+rewriting those applications".

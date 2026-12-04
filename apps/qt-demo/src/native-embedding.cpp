@@ -8,6 +8,7 @@
 #endif
 
 #include <windows.h>
+#include <imm.h>
 
 #include "native-embedding.h"
 
@@ -108,8 +109,70 @@ void NativeEmbedding::watchHostVisibility() {
   hostVisible_ = visible;
 }
 
-quintptr NativeEmbedding::windowHandle() const {
-  if (window_ == nullptr) {
+// Windows keeps one input queue per thread. Focus belongs to that queue, so a
+// window can only take focus from a thread whose queue it belongs to -- and the
+// embedded Qt child sits in a different process from its host. Mouse messages
+// still arrive (they are hit-tested, not focused), which is why the embedded UI
+// looks alive while typing goes to Chromium instead. Joining the two queues around
+// the SetFocus call is what makes keystrokes reach the Qt widgets.
+// A CJK IME converts keystrokes before the target window ever sees a WM_CHAR, and it
+// keeps the composition in an input context that belongs to the window. A window in
+// a foreign process has none, so the composition goes nowhere and typing into the
+// embedded app produces nothing but VK_PROCESSKEY. Creating a context for the child
+// gives the IME a place to deliver the composition it builds.
+void NativeEmbedding::ensureImeContext() {
+  if (!attached_ || window_ == nullptr) {
+    return;
+  }
+  const HWND child = reinterpret_cast<HWND>(windowHandle());
+  if (child == nullptr || !::IsWindow(child)) {
+    return;
+  }
+  if (::ImmGetContext(child) != nullptr) {
+    return;
+  }
+  HIMC context = ::ImmCreateContext();
+  if (context == nullptr) {
+    return;
+  }
+  if (::ImmAssociateContext(child, context) == nullptr) {
+    // Somebody else claimed it in between; ours is redundant.
+    ::ImmDestroyContext(context);
+  }
+}
+
+bool NativeEmbedding::ensureKeyboardFocus(QString* detail) {  if (!attached_ || window_ == nullptr) {
+    return false;
+  }
+  const HWND child = reinterpret_cast<HWND>(windowHandle());
+  const HWND host = reinterpret_cast<HWND>(host_);
+  if (child == nullptr || !::IsWindow(child) || host == nullptr ||
+      !::IsWindow(host)) {
+    return false;
+  }
+
+  const DWORD qtThread = ::GetWindowThreadProcessId(child, nullptr);
+  const DWORD hostThread = ::GetWindowThreadProcessId(host, nullptr);
+  bool joined = false;
+  if (qtThread != hostThread) {
+    joined = ::AttachThreadInput(qtThread, hostThread, TRUE) != FALSE;
+  }
+
+  ::SetFocus(child);
+  const HWND focused = ::GetFocus();
+  ensureImeContext();
+
+  // Stay joined: detaching hands the focus back to the host's queue, and the very
+  // next keystroke would go to Chromium again. The join is dropped by detach().
+  if (detail != nullptr) {
+    *detail = QStringLiteral("focus=%1 joined=%2")
+                  .arg(Hex(reinterpret_cast<qintptr>(focused)))
+                  .arg(joined ? 1 : 0);
+  }
+  return focused == child;
+}
+
+quintptr NativeEmbedding::windowHandle() const {  if (window_ == nullptr) {
     return 0;
   }
   return static_cast<quintptr>(window_->winId());
@@ -190,7 +253,7 @@ void NativeEmbedding::forceFullRepaint() {
   markAll();
   // The first pass can still run before Windows has exposed the new surface, in
   // which case Qt drops the updates again. Repeat once the window is really up.
-  for (const int delayMs : {0, 50, 250}) {
+  for (const int delayMs : {0, 50, 250, 600, 1200}) {
     QTimer::singleShot(delayMs, window_, [this, markAll]() {
       if (window_ == nullptr || !attached_) {
         return;
@@ -323,6 +386,7 @@ bool NativeEmbedding::attach(quintptr hostHandle, QString* error) {
   LogToStderr(QStringLiteral("attached to %1 [%2] [%3]")
                   .arg(Hex(reinterpret_cast<qintptr>(host)), styleSummary(),
                        parentSummary()));
+  ensureImeContext();
   hostVisible_ = ::IsWindowVisible(host) != FALSE;
   visibilityTimer_->start();
   return true;

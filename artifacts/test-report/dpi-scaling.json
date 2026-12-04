@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-04T12:21:46.4744333+08:00",
-  "limitation": "No physical second monitor and no OS-level scaling above 100% on this machine.",
+  "generatedAt": "2026-12-04T22:02:54.6740229+08:00",
   "results": [
     {
       "scale": 1.0,
       "rendererDevicePixelRatio": 1,
-      "hostScaleFactor": 1,
-      "hostDpi": 96,
-      "childClient": "1250x517",
-      "hostClient": "1250x517",
-      "workspaceCss": "1250x517",
+      "hostScaleFactor": 1.25,
+      "hostDpi": 120,
+      "childClient": "1250x489",
+      "hostClient": "1250x489",
+      "expectedHostClient": "1250x489",
+      "workspaceCss": "1250x489",
       "geometryMatches": true,
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-100.png"
@@ -17,11 +17,12 @@
     {
       "scale": 1.25,
       "rendererDevicePixelRatio": 1.25,
-      "hostScaleFactor": 1,
-      "hostDpi": 96,
-      "childClient": "1250x486",
-      "hostClient": "1250x486",
-      "workspaceCss": "1250x486",
+      "hostScaleFactor": 1.25,
+      "hostDpi": 120,
+      "childClient": "1563x559",
+      "hostClient": "1563x559",
+      "expectedHostClient": "1562x559",
+      "workspaceCss": "1250x447",
       "geometryMatches": true,
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-125.png"
@@ -29,11 +30,12 @@
     {
       "scale": 1.5,
       "rendererDevicePixelRatio": 1.5,
-      "hostScaleFactor": 1,
-      "hostDpi": 96,
-      "childClient": "1251x347",
-      "hostClient": "1251x347",
-      "workspaceCss": "1251x347",
+      "hostScaleFactor": 1.25,
+      "hostDpi": 120,
+      "childClient": "1877x467",
+      "hostClient": "1877x467",
+      "expectedHostClient": "1876x466",
+      "workspaceCss": "1251x311",
       "geometryMatches": true,
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-150.png"
@@ -41,15 +43,17 @@
     {
       "scale": 2.0,
       "rendererDevicePixelRatio": 2,
-      "hostScaleFactor": 1,
-      "hostDpi": 96,
-      "childClient": "930x141",
-      "hostClient": "930x141",
-      "workspaceCss": "930x141",
+      "hostScaleFactor": 1.25,
+      "hostDpi": 120,
+      "childClient": "1860x214",
+      "hostClient": "1860x214",
+      "expectedHostClient": "1860x214",
+      "workspaceCss": "930x107",
       "geometryMatches": true,
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-200.png"
     }
   ],
-  "method": "Chromium --force-device-scale-factor on a single 96 DPI display"
+  "method": "Chromium --force-device-scale-factor for the renderer, real per-monitor DPI for the host window; native size follows the renderer ratio",
+  "limitation": "Single physical display; a real per-monitor transition (moving the window between two differently scaled screens) is not reproducible here."
 }

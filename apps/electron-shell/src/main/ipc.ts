@@ -265,7 +265,7 @@ export class DemoRuntime {
       if (this.machine.state !== 'READY') {
         this.#setState('READY', 'attach requested from a non-ready state');
       }
-      const hostHwnd = this.windows.hostHwnd ?? this.#ensureHostBeforeAttach();
+      const hostHwnd = this.windows.hostHwnd ?? (await this.#awaitWorkspaceMeasured());
 
       this.#setState('ATTACHING', 'attach requested');
       if (!this.qt.send({ type: 'attach', parentHwnd: hostHwnd })) {
@@ -296,6 +296,17 @@ export class DemoRuntime {
         'info',
         'native',
         `child registered ${childHwnd} client=${info.childClientSize?.width ?? 0}x${info.childClientSize?.height ?? 0} childDpi=${info.childDpi ?? 'n/a'}`
+      );
+      this.windows.raiseHost();
+      // Proof that the workspace rectangle belongs to Qt and not to the web
+      // content that shares it: this is the question Windows answers on click.
+      const hit = this.windows.hitTestHost();
+      this.log(
+        hit.isChild || hit.isHost ? 'info' : 'warn',
+        'native',
+        hit.isChild || hit.isHost
+          ? `workspace hit-test -> ${hit.className} (${hit.hwnd})`
+          : `workspace hit-test -> ${hit.className} (${hit.hwnd}) -- web content is above the host`
       );
       this.#setState('ATTACHED', 'Qt confirmed attach and GetParent matched the host');
       return this.snapshot();
@@ -339,6 +350,7 @@ export class DemoRuntime {
       return this.snapshot();
     }
     this.windows.setVisible(true);
+    this.windows.raiseHost();
     this.log('info', 'native', 'host window shown');
     return this.snapshot();
   }
@@ -487,6 +499,18 @@ export class DemoRuntime {
   // -------------------------------------------------------------------------
   // Internals
   // -------------------------------------------------------------------------
+
+  async #awaitWorkspaceMeasured(): Promise<string> {
+    // The renderer reports the workspace rectangle once, from a ResizeObserver. If
+    // attach arrives before that report -- which is what a cold packaged start looks
+    // like -- failing straight away would make the very first attach of a fresh
+    // install fail for no good reason. Give the measurement a moment to land.
+    const deadline = Date.now() + 5000;
+    while (this.windows.bounds === null && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return this.#ensureHostBeforeAttach();
+  }
 
   #ensureHostBeforeAttach(): string {
     const bounds = this.windows.bounds;

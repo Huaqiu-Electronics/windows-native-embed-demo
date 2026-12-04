@@ -16,6 +16,8 @@
 #include <QApplication>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QString>
 #include <QTimer>
 
@@ -83,6 +85,38 @@ void ConfigureDpiAwareness() {
                    : QString::number(code)));
 }
 
+// Opt-in input trace (QT_DEMO_TRACE_INPUT=1). Logs every mouse press and key press
+// Qt actually received, with the global position. Without this, "the click did not
+// work" is indistinguishable from "the click never arrived" and "the click arrived
+// 40 pixels away from the button".
+class InputTrace : public QObject {
+ public:
+  explicit InputTrace(QObject* parent = nullptr) : QObject(parent) {}
+
+ protected:
+  bool eventFilter(QObject* watched, QEvent* event) override {
+    if (event->type() == QEvent::MouseButtonPress) {
+      auto* mouse = static_cast<QMouseEvent*>(event);
+      const QPoint global = mouse->globalPosition().toPoint();
+      ControlChannel::logDiagnostic(
+          QStringLiteral("input mouse press local=%1,%2 global=%3,%4 target=%5")
+              .arg(mouse->position().x())
+              .arg(mouse->position().y())
+              .arg(global.x())
+              .arg(global.y())
+              .arg(watched != nullptr ? watched->metaObject()->className()
+                                      : "?"));
+    } else if (event->type() == QEvent::KeyPress) {
+      auto* key = static_cast<QKeyEvent*>(event);
+      ControlChannel::logDiagnostic(
+          QStringLiteral("input key press key=%1 text='%2'")
+              .arg(key->key())
+              .arg(key->text()));
+    }
+    return QObject::eventFilter(watched, event);
+  }
+};
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -93,6 +127,11 @@ int main(int argc, char* argv[]) {
   QApplication::setApplicationDisplayName(QStringLiteral("Qt Demo Application"));
   QApplication::setOrganizationName(QStringLiteral("WindowsNativeEmbedDemo"));
   QApplication::setQuitOnLastWindowClosed(false);
+
+  if (qEnvironmentVariableIsSet("QT_DEMO_TRACE_INPUT")) {
+    auto* trace = new InputTrace(&application);
+    application.installEventFilter(trace);
+  }
 
   const QString requestedParent = ParseParentHwnd(argc, argv);
 

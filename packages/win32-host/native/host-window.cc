@@ -175,6 +175,10 @@ HostWindow* CreateHost(HWND parent, const RectPx& bounds, std::string* error) {
 
   self->hwnd = hwnd;
   g_hosts[hwnd] = self;
+  // The parent already owns a web-content child window at this point; the host is
+  // created last, so it starts on top. Keep it explicit anyway -- the guard in
+  // Electron re-asserts this at runtime.
+  RaiseToTop(self);
   return self;
 }
 
@@ -211,6 +215,7 @@ void ResizeHost(HostWindow* host, const RectPx& bounds) {
 
   ::SetWindowPos(host->hwnd, nullptr, bounds.x, bounds.y, bounds.width,
                  bounds.height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  RaiseToTop(host);
   // WM_SIZE normally arrives synchronously from SetWindowPos, but mirror
   // explicitly so the child is correct even if the message was skipped.
   SyncChild(host);
@@ -242,6 +247,7 @@ bool RegisterChild(HostWindow* host, HWND child, std::string* error) {
   host->child = child;
   host->childWidth = 0;
   host->childHeight = 0;
+  RaiseToTop(host);
   SyncChild(host);
   return true;
 }
@@ -263,6 +269,44 @@ void SetVisible(HostWindow* host, bool visible) {
     return;
   }
   ::ShowWindow(host->hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+  if (visible) {
+    // Coming back from SW_HIDE, Chromium usually re-created its content window in
+    // the meantime, so the host has to be put back on top before it is seen.
+    RaiseToTop(host);
+  }
+}
+
+bool RaiseToTop(HostWindow* host) {
+  if (host == nullptr || host->hwnd == nullptr || !::IsWindow(host->hwnd)) {
+    return false;
+  }
+  // GW_HWNDPREV == nullptr means "no sibling above": nothing to do, and asking
+  // Windows to re-order an already topmost child would only add flicker.
+  if (::GetWindow(host->hwnd, GW_HWNDPREV) == nullptr) {
+    return true;
+  }
+  return ::SetWindowPos(host->hwnd, HWND_TOP, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                            SWP_NOOWNERZORDER) != FALSE;
+}
+
+HWND WindowAtClientCentre(HostWindow* host, std::string* className) {
+  if (host == nullptr || host->hwnd == nullptr || !::IsWindow(host->hwnd)) {
+    return nullptr;
+  }
+  RECT client = {};
+  ::GetClientRect(host->hwnd, &client);
+  POINT point = {};
+  point.x = (client.right - client.left) / 2;
+  point.y = (client.bottom - client.top) / 2;
+  if (!::ClientToScreen(host->hwnd, &point)) {
+    return nullptr;
+  }
+  HWND hit = ::WindowFromPoint(point);
+  if (className != nullptr && hit != nullptr) {
+    *className = w32::WindowClassName(hit);
+  }
+  return hit;
 }
 
 bool FocusHost(HostWindow* host, std::string* error) {
@@ -272,6 +316,9 @@ bool FocusHost(HostWindow* host, std::string* error) {
     }
     return false;
   }
+  // Focus has to be placed into a window the user can actually click, and the
+  // click would land on whatever is topmost in the workspace rectangle.
+  RaiseToTop(host);
   HWND target = host->hwnd;
   if (host->child != nullptr && ::IsWindow(host->child) &&
       ::GetParent(host->child) == host->hwnd) {

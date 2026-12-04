@@ -82,6 +82,27 @@ export interface FocusResult {
   message?: string;
 }
 
+export interface RaiseResult {
+  hostHwnd: string;
+  raised: boolean;
+  /** Sibling that was above the host, empty when it was already on top. */
+  above: string;
+}
+
+/**
+ * Result of resolving the window under the centre of the host client area --
+ * the same question Windows answers when the user clicks there.
+ */
+export interface HitTestResult {
+  hwnd: string;
+  className: string;
+  /** The host window itself owns the point (no embedded child, or child behind). */
+  isHost: boolean;
+  /** The embedded application owns the point: input will reach it. */
+  isChild: boolean;
+  childHwnd: string;
+}
+
 export interface Win32Host {
   create(parentHwnd: string, bounds: Rect | WorkspaceBounds): NativeHostInfo;
   resize(hostHwnd: string, bounds: Rect | WorkspaceBounds): NativeHostInfo;
@@ -89,6 +110,8 @@ export interface Win32Host {
   unregisterChild(hostHwnd: string): NativeHostInfo;
   setVisible(hostHwnd: string, visible: boolean): { hostHwnd: string; visible: boolean };
   focus(hostHwnd: string): FocusResult;
+  raise(hostHwnd: string): RaiseResult;
+  hitTest(hostHwnd: string): HitTestResult;
   getInfo(hostHwnd: string): NativeHostInfo;
   destroy(hostHwnd: string): void;
 }

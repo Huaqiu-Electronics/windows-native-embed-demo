@@ -31,12 +31,17 @@ Chromium/Windows behaviours the design had to work *with* rather than fight.
 | Actor | Owns | Never does |
 | --- | --- | --- |
 | Electron main | BrowserWindow, host lifecycle, Qt process, bounds/visibility, shutdown policy | touch Qt widgets or styles |
-| Native addon | the host HWND, child registration, DIP→pixel conversion, focus/visibility, HWND validation | run a message loop of its own, retain JS callbacks in the wndproc |
+| Native addon | the host HWND, child registration, CSS→physical conversion, z-order, hit-testing, focus, HWND validation | run a message loop of its own, retain JS callbacks in the wndproc |
 | Qt app | its own window, UI, event loop, reparent/detach sequence | know that Electron exists; it only sees a parent HWND string |
 
 Coordinates are the only thing all three share. The renderer sends CSS pixels plus
-`devicePixelRatio`; the addon converts once, using the host HWND's real DPI, and validates the
-result against the renderer's scale factor (`dprMatchesHost` in the snapshot).
+`devicePixelRatio`; the addon converts once, **using that renderer ratio**, because it is the
+ratio the page was laid out with. The host's own DPI is reported next to it as
+`dprMatchesHost` — useful diagnostics, never the input to the conversion (§8).
+
+The addon also arbitrates two things that are neither geometry nor protocol: which window is
+on top of the host (`raise`) and which window a point actually lands on (`hitTest`), both
+covered in §6.
 
 HWNDs cross every boundary as hexadecimal strings (`"0x0022081E"`), never as JS numbers.
 
@@ -67,8 +72,19 @@ its flags change, and it keeps a frame model that would immediately move the win
 5. `setGeometry(0, 0, w, h)` so Qt's own model is anchored at the host client origin, then
    `SetWindowPos(..., SWP_FRAMECHANGED)` to make Windows recompute the frame.
 6. `show()`, `InvalidateRect`, `UpdateWindow`, force a full repaint.
-7. Verify `GetParent(child) == host`; on any failure run `rejectStandalone()` so the app never
+7. Create an IME context for the child if it has none (§7); otherwise a Chinese IME feeds
+   `VK_PROCESSKEY` into a context that belongs to no window and keystrokes vanish.
+8. Verify `GetParent(child) == host`; on any failure run `rejectStandalone()` so the app never
    stays half-modified.
+
+Before step 1 can even happen the shell has to know where the workspace *is*. On a cold start
+the renderer has not measured its workspace element yet, and `attach` used to fail with
+`the workspace has not been measured yet` — a real race, not a bad argument. `ipc.ts` now
+awaits the first measurement (`#awaitWorkspaceMeasured`, polling for up to 5 s) before it
+creates or reuses the host, so clicking Attach during startup behaves like clicking it later.
+
+Once the child exists, the host raises itself (`RaiseToTop`) so it sits above Chromium's
+web-content window (§6).
 
 `detach()` is the mirror image: hide through Qt, `SetParent(child, nullptr)`, restore the
 original flags/geometry through Qt (not by hand — Qt's cache must stay correct), show, raise,
@@ -98,17 +114,101 @@ Reparenting and resizing recreate the native surface underneath the app. Qt keep
 store, decides nothing is dirty, and flushes nothing — so the window shows a stale or empty
 region while auto-updating widgets (a clock) look fine. Three deliberate counter-measures:
 
-* after attach: mark every widget dirty, `repaint()`, then repeat at 0/50/250 ms
+* after attach: mark every widget dirty, `repaint()`, then repeat at 0/50/250/600/1200 ms
   (`NativeEmbedding::forceFullRepaint`),
-* after a resize: the same sweep, deferred at 0/60/200 ms (`MainWindow::resizeEvent`),
+* after a resize: the same sweep, deferred at 0/60/200/500/1000 ms (`MainWindow::resizeEvent`),
 * while embedded: a 250 ms watchdog polls `IsWindowVisible(host)` and forces a full repaint
   when the host reappears (tab switch), because Qt never sees that visibility change.
+
+The two late passes exist for a concrete reason: the early ones can run before Windows has
+committed the resized surface, so a screenshot taken a few hundred milliseconds after attach
+showed only the self-updating clock. Repainting later is the fix; delaying the observation
+would only have hidden it.
 
 The Qt page also lives inside a `QScrollArea`: an embedded workspace is often shorter than the
 page's natural height, and squashing widgets into a few pixels (what a `SetNoConstraint` layout
 does) is not an acceptable answer.
 
-## 6. Lifecycle state machine
+## 6. Z-order: who is actually on top, and who gets the click
+
+The host HWND is a sibling of `Chrome_RenderWidgetHostHWND`, not a child of it. Windows
+composites them by child z-order, and Chromium does not consider a foreign sibling to be part
+of its layout — so the browser is free to put its web content back on top whenever it
+re-creates it (activation, tab switch, navigation, resize).
+
+That produces a very specific failure: the Qt window is *visible* but *dead*. Chromium's web
+content window carries `WS_EX_TRANSPARENT` (exStyle `0x20`), which is why it does not hide the
+Qt pixels, but hit-testing still delivers every mouse event to it — a hit-test grid over the
+workspace returned `Chrome_RenderWidgetHostHWND` at every point while Qt was painting
+underneath. Clicks then go to the web page, focus never reaches Qt, and any interaction
+"does nothing". When the new content window is no longer transparent, the workspace turns into
+a black rectangle with only the self-updating clock visible — the same root cause, a worse
+symptom.
+
+The design answers with three pieces:
+
+* `RaiseToTop()` in the native host: short-circuit if `GetWindow(host, GW_HWNDPREV)` is null,
+  otherwise `SetWindowPos(host, HWND_TOP, 0,0,0,0, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER)`.
+  It is called on create, resize, child registration, `setVisible(true)` and focus — every
+  moment Chromium might have rebuilt its window.
+* A guard in the shell: while the host is visible, a 500 ms timer (`unref()`ed, so it never
+  keeps Node alive) re-raises. This is the only reliable defence, because the rebuild is a
+  browser-internal event with no notification.
+* `hitTest(hostHwnd)` after attach, which reports the class name of the window at the
+  workspace centre. `workspace hit-test -> Qt683QWindowIcon` in the log is the proof that
+  clicks will land where the user aims; a `Chrome_RenderWidgetHostHWND` there is logged as a
+  warning, because it means the guard lost a race.
+
+One consequence reaches the UI: nothing may be laid out *inside* the surface rectangle. The
+DOM cannot paint above a native child window, so the workspace badge sits in a strip above the
+surface (`.workspace__tag`), not floating over it.
+
+## 7. Keyboard focus and IME across the process boundary
+
+Clicks and keystrokes take different routes through Windows, which is why the demo could
+accept clicks while ignoring typing.
+
+* Mouse input is hit-tested at the point of the click and delivered to the window under the
+  cursor, no matter which window holds focus. Once z-order is right (§6), clicks reach the
+  Qt child without any focus work.
+* Keyboard input goes to the focused window of the *foreground thread's input queue*. Qt runs
+  in another process, so `SetFocus(child)` from the shell's thread is not enough — the two
+  queues have to be joined with `AttachThreadInput(qtThread, hostThread, TRUE)` first, and the
+  join has to stay in place while embedded (detaching hands focus back to the shell's queue).
+
+`NativeEmbedding::ensureKeyboardFocus()` does exactly that, and the Qt side re-asserts it on
+every mouse press plus 60/200/500 ms later, because activating the shell makes Chromium take
+focus back on its own schedule. `GetGUIThreadInfo(...).hwndFocus == Qt683QWindowIcon` is the
+observable result.
+
+The IME is the second half of the same problem. With a Chinese IME active, injected keys
+arrive as `WM_KEYDOWN wParam=229 (VK_PROCESSKEY)` and are consumed by a composition context —
+and a child window created by `SetParent` inherits none. `ensureImeContext()` creates and
+associates a context at attach and at first focus, after which ordinary `WM_CHAR` reaches the
+widget with the IME still enabled; no test needs to disable the user's IME.
+
+An environment variable, `QT_DEMO_TRACE_INPUT=1`, prints the press/key/char trail from the Qt
+side. It is the only way to tell "the key never arrived" from "the key arrived and the widget
+ignored it" without reading pixels.
+
+## 8. DPI: the renderer owns the scale factor
+
+Three scales coexist in this system and they are not interchangeable: the monitor's real DPI,
+Chromium's `devicePixelRatio` for the page, and each window's own awareness context. The
+renderer is authoritative for layout — it computed `workspaceCss` — so the native rectangle is
+`css × devicePixelRatio`, and the host's `dpi/96` is used only as a fallback when the renderer
+reports nothing. `dprMatchesHost` still reports the disagreement next to `hostDpi`,
+`hostScaleFactor` and both windows' awareness.
+
+Sizing from the host DPI instead looked correct at 100 % and clipped the Qt UI to the top of
+the workspace at 150 %, which is exactly the kind of bug that survives a single-configuration
+test run.
+
+Electron's window is `per-monitor-aware` (v1); Qt 6's is `per-monitor-v2`. Qt handles
+`WM_DPICHANGED` itself, so the demo does not forward DPI messages — the next bounds update
+after a move carries the new renderer ratio and the rectangle is recomputed from it.
+
+## 9. Lifecycle state machine
 
 ```
 STOPPED ──launch──► STARTING ──ready──► READY ──attach──► ATTACHING ──attached+GetParent──► ATTACHED
@@ -128,7 +228,7 @@ Rules that matter:
   2 s; `detach` first returns the window to standalone. `killRemainingProcesses()` is the last
   safety net, and `scripts/test.ps1` verifies independently that no `qt-demo` process survived.
 
-## 7. Protocol
+## 10. Protocol
 
 One JSON object per line, UTF-8, `\n`-terminated, written with a single `WriteFile` per frame
 (no buffering surprises). Diagnostics go to stderr; stdout carries protocol only.
@@ -143,7 +243,7 @@ The reader is a dedicated thread; dispatch happens on the GUI thread via
 loop. The Electron side parses incrementally (a read may hold half a frame or six of them) and
 survives malformed lines by logging them as `malformed` instead of dying.
 
-## 8. Security surface
+## 11. Security surface
 
 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, and the renderer only ever
 sees the named operations in `preload/index.ts` — never the addon. Main-process validation:
@@ -152,7 +252,7 @@ bounds must be finite and within limits, tabs are an enum, HWNDs must match
 `paths.ts`, which prefers the packaged `<resources>/qt-demo`). The renderer is served from a
 privileged `app://` scheme with a directory-traversal check, not from `file://`.
 
-## 9. Packaging layout
+## 12. Packaging layout
 
 ```
 artifacts/packaged/win-unpacked/

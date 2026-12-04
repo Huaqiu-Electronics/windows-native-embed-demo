@@ -1,0 +1,46 @@
+{
+  "generatedAt": "2026-12-04T22:01:49.1475989+08:00",
+  "checks": [
+    {
+      "name": "shell window is foreground before input",
+      "ok": true,
+      "detail": {
+        "foreground": "0x1E0BFC"
+      }
+    },
+    {
+      "name": "the click point belongs to the embedded Qt window",
+      "ok": true,
+      "detail": {
+        "className": "Qt683QWindowIcon"
+      }
+    },
+    {
+      "name": "the Qt counter reacted to the click",
+      "ok": true,
+      "detail": {
+        "log": "[22:02:01] [info] [qt] [qt-demo] counter 1 (button clicked)"
+      }
+    },
+    {
+      "name": "keyboard focus moved into the embedded Qt window",
+      "ok": true,
+      "detail": {
+        "focusClassName": "Qt683QWindowIcon"
+      }
+    },
+    {
+      "name": "the Qt text field received the keystrokes",
+      "ok": true,
+      "detail": {
+        "expectedLength": 5,
+        "observedLength": 5
+      }
+    }
+  ],
+  "summary": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0
+  }
+}

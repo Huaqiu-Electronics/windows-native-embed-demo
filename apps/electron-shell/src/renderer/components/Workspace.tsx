@@ -75,6 +75,21 @@ export function Workspace({
     <div className="workspace">
       <DemoToolbar snapshot={snapshot} busy={busy} onAction={onAction} />
 
+      {/*
+        Kept *outside* the surface on purpose. The native host window is an
+        ordinary sibling window that sits above the web content, so anything the
+        DOM draws inside the workspace rectangle is covered by the embedded
+        application -- an absolutely positioned badge would simply disappear.
+      */}
+      {snapshot.attached && snapshot.hostVisible ? (
+        <div className="workspace__tag">
+          native host {snapshot.hostHwnd} · qt child {snapshot.qtHwnd}
+          {snapshot.childClientSize
+            ? ` · ${snapshot.childClientSize.width}×${snapshot.childClientSize.height}px`
+            : ''}
+        </div>
+      ) : null}
+
       <div className="workspace__surface">
         <NativeView onBounds={onBounds} onFocusRequest={onFocusRequest} />
 
@@ -82,15 +97,6 @@ export function Workspace({
           <div className="workspace__placeholder">
             <h2>{placeholder.title}</h2>
             {placeholder.body}
-          </div>
-        ) : null}
-
-        {snapshot.attached && snapshot.hostVisible ? (
-          <div className="workspace__overlay-tag">
-            native host {snapshot.hostHwnd} · qt child {snapshot.qtHwnd}
-            {snapshot.childClientSize
-              ? ` · ${snapshot.childClientSize.width}×${snapshot.childClientSize.height}px`
-              : ''}
           </div>
         ) : null}
       </div>

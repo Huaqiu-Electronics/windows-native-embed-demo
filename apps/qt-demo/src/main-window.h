@@ -46,10 +46,13 @@ class MainWindow : public QMainWindow {
   void moveEvent(QMoveEvent* event) override;
   void resizeEvent(QResizeEvent* event) override;
   void paintEvent(QPaintEvent* event) override;
+  bool eventFilter(QObject* watched, QEvent* event) override;
   bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
 
  private:
   void traceGeometry(const char* what);
+  void traceWidgets();
+  void takeKeyboardFocus();
   void repaintAll();
   void buildUi();
   void applyTheme();
@@ -68,6 +71,7 @@ class MainWindow : public QMainWindow {
   QPlainTextEdit* notes_ = nullptr;
   QListWidget* eventList_ = nullptr;
   QPushButton* detachButton_ = nullptr;
+  QPushButton* plusButton_ = nullptr;
   QTimer* timer_ = nullptr;
 
   qint64 startedAt_ = 0;

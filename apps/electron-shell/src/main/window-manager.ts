@@ -4,7 +4,7 @@
 import { BrowserWindow, shell } from 'electron';
 import * as path from 'node:path';
 
-import { createWin32Host, Win32HostApi, NativeHostInfo } from '@demo/win32-host';
+import { createWin32Host, Win32HostApi, HitTestResult, NativeHostInfo } from '@demo/win32-host';
 
 import type {
   HostInitResult,
@@ -30,6 +30,7 @@ export class WindowManager {
   #visible = true;
   #info: NativeHostInfo | null = null;
   #lastResult: NativeOperationResult | null = null;
+  #zOrderTimer: NodeJS.Timeout | null = null;
 
   constructor(addonPath: string) {
     this.host = createWin32Host({ addonPath });
@@ -189,6 +190,63 @@ export class WindowManager {
     if (this.#info !== null) {
       this.#info = { ...this.#info, visible };
     }
+    if (visible) {
+      this.startZOrderGuard();
+    } else {
+      this.stopZOrderGuard();
+    }
+  }
+
+  /**
+   * Chromium creates its web-content child window (Chrome_RenderWidgetHostHWND)
+   * *after* the host and re-creates it on activation, navigation and tab changes.
+   * A re-created content window lands above the host, and both of the symptoms
+   * that follow from that are user-visible: the page paints over the workspace,
+   * and hit testing -- which follows the z-order -- sends every click and key
+   * stroke to the web content instead of the embedded application.
+   *
+   * A cheap guard re-asserts the z-order while the workspace is on screen. It is
+   * one SetWindowPos that the addon skips entirely when the host is already the
+   * topmost sibling, so the steady-state cost is a GetWindow call every 500 ms.
+   */
+  startZOrderGuard(): void {
+    if (this.#zOrderTimer !== null) {
+      return;
+    }
+    this.#zOrderTimer = setInterval(() => {
+      if (this.#hostHwnd === null || !this.#visible) {
+        return;
+      }
+      try {
+        this.host.raise(this.#hostHwnd);
+      } catch {
+        // A host that died behind our back is pruned on the next real call.
+      }
+    }, 500);
+    this.#zOrderTimer.unref?.();
+  }
+
+  stopZOrderGuard(): void {
+    if (this.#zOrderTimer !== null) {
+      clearInterval(this.#zOrderTimer);
+      this.#zOrderTimer = null;
+    }
+  }
+
+  /** Puts the host back on top of its siblings; returns whether it had to move. */
+  raiseHost(): { hostHwnd: string; raised: boolean; above: string } {
+    if (this.#hostHwnd === null) {
+      throw new Error('no host window to raise');
+    }
+    return this.#record('raise', () => this.host.raise(this.#hostHwnd!));
+  }
+
+  /** Which window owns the centre of the workspace: the input-routing probe. */
+  hitTestHost(): HitTestResult {
+    if (this.#hostHwnd === null) {
+      throw new Error('no host window to hit-test');
+    }
+    return this.#record('hitTest', () => this.host.hitTest(this.#hostHwnd!));
   }
 
   focusHost(): { focused: boolean; message: string } {
@@ -219,6 +277,7 @@ export class WindowManager {
   }
 
   destroyHost(): void {
+    this.stopZOrderGuard();
     if (this.#hostHwnd !== null) {
       this.#record('destroy', () => {
         this.host.destroy(this.#hostHwnd!);
@@ -230,6 +289,7 @@ export class WindowManager {
   }
 
   shutdown(): void {
+    this.stopZOrderGuard();
     try {
       this.host.shutdown();
     } catch {

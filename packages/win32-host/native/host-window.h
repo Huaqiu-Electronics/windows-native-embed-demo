@@ -56,6 +56,21 @@ void UnregisterChild(HostWindow* host);
 
 void SetVisible(HostWindow* host, bool visible);
 
+// Puts the host on top of its sibling z-order.
+//
+// Chromium creates its web-content window (Chrome_RenderWidgetHostHWND) *after*
+// the host and re-creates it on activation, navigation and tab changes, which
+// leaves it above the workspace. That costs us twice: the content window paints
+// its page over the embedded application, and -- because hit testing follows the
+// z-order -- every mouse event aimed at the workspace is delivered to the web
+// content instead of the native child. Re-asserting the z-order fixes both.
+bool RaiseToTop(HostWindow* host);
+
+// The window under the centre of the host client area, resolved exactly the way
+// Windows resolves a click. Used to prove that input aimed at the workspace
+// really lands on the embedded application.
+HWND WindowAtClientCentre(HostWindow* host, std::string* className);
+
 // Moves keyboard focus into the embedded application when possible.
 bool FocusHost(HostWindow* host, std::string* error);
 

@@ -18,7 +18,9 @@ import * as path from 'node:path';
 
 import type {
   FocusResult,
+  HitTestResult,
   NativeHostInfo,
+  RaiseResult,
   Rect,
   VerifyResult,
   Win32Host,
@@ -44,6 +46,8 @@ interface NativeAddon {
   unregisterChild(hostHwnd: string): NativeHostInfo;
   setVisible(hostHwnd: string, visible: boolean): { hostHwnd: string; visible: boolean };
   focus(hostHwnd: string): FocusResult;
+  raise(hostHwnd: string): RaiseResult;
+  hitTest(hostHwnd: string): HitTestResult;
   getInfo(hostHwnd: string): NativeHostInfo;
   destroy(hostHwnd: string): boolean;
   verify(hostHwnd: string, childHwnd: string): VerifyResult;
@@ -157,6 +161,14 @@ export function createWin32Host(options: Win32HostOptions = {}): Win32HostApi {
 
     focus(hostHwnd) {
       return native.focus(assertHwnd(hostHwnd, 'hostHwnd'));
+    },
+
+    raise(hostHwnd) {
+      return native.raise(assertHwnd(hostHwnd, 'hostHwnd'));
+    },
+
+    hitTest(hostHwnd) {
+      return native.hitTest(assertHwnd(hostHwnd, 'hostHwnd'));
     },
 
     getInfo(hostHwnd) {

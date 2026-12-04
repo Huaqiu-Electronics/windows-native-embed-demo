@@ -15,6 +15,15 @@
     configuration. What they cannot prove: a genuine per-monitor transition on two
     physical displays -- that stays documented as an environment limitation.
 
+    The two sides scale independently, which is the whole point. --force-device-scale
+    -factor only changes what the renderer reports (devicePixelRatio); the host window
+    is per-monitor aware and keeps following the physical monitor's DPI. The CSS box
+    is therefore compared against rendererDevicePixelRatio x CSS pixels, because that
+    is the ratio the page was laid out with -- and the ratio the shell sizes the native
+    window from. hostScaleFactor is recorded next to it: when the two disagree the
+    shell keeps the embedded window aligned with the page and reports dprMatchesHost
+    as false, which is exactly what a mixed-DPI setup has to do.
+
     One screenshot per scale lands in artifacts/screenshots/dpi-<scale>.png.
 
 .EXAMPLE
@@ -57,9 +66,14 @@ foreach ($scale in $Scales) {
         $probe = $raw | ConvertFrom-Json
 
         $geometryOk = $true
+        $expectedClient = $null
         if ($probe.workspaceCss -and $probe.hostClientSize) {
-            $geometryOk = $probe.hostClientSize.width -eq $probe.workspaceCss.width -and
-                          $probe.hostClientSize.height -eq $probe.workspaceCss.height
+            $dpr = if ($probe.rendererDevicePixelRatio) { [double]$probe.rendererDevicePixelRatio } else { 1.0 }
+            $expectedWidth = [int][math]::Round([double]$probe.workspaceCss.width * $dpr)
+            $expectedHeight = [int][math]::Round([double]$probe.workspaceCss.height * $dpr)
+            $expectedClient = "$($expectedWidth)x$($expectedHeight)"
+            $geometryOk = [math]::Abs($probe.hostClientSize.width - $expectedWidth) -le 1 -and
+                          [math]::Abs($probe.hostClientSize.height - $expectedHeight) -le 1
         }
 
         Add-Type -TypeDefinition @'
@@ -84,6 +98,7 @@ public static class DpiWin {
             hostDpi                = $probe.hostDpi
             childClient            = "$($probe.childClientSize.width)x$($probe.childClientSize.height)"
             hostClient             = "$($probe.hostClientSize.width)x$($probe.hostClientSize.height)"
+            expectedHostClient     = $expectedClient
             workspaceCss           = "$($probe.workspaceCss.width)x$($probe.workspaceCss.height)"
             geometryMatches        = $geometryOk
             ok                     = $ok
@@ -106,8 +121,8 @@ public static class DpiWin {
 $reportPath = Join-Path $root 'artifacts\test-report\dpi-scaling.json'
 @{
     generatedAt = (Get-Date).ToString('o')
-    method      = 'Chromium --force-device-scale-factor on a single 96 DPI display'
-    limitation  = 'No physical second monitor and no OS-level scaling above 100% on this machine.'
+    method      = 'Chromium --force-device-scale-factor for the renderer, real per-monitor DPI for the host window; native size follows the renderer ratio'
+    limitation  = 'Single physical display; a real per-monitor transition (moving the window between two differently scaled screens) is not reproducible here.'
     results     = $results
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $reportPath -Encoding utf8
 

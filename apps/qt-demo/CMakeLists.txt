@@ -36,7 +36,7 @@ set(QT_DEMO_SOURCES
 # is required (and none is created when the app runs standalone).
 add_executable(qt-demo WIN32 ${QT_DEMO_SOURCES} resources/app.rc)
 
-target_link_libraries(qt-demo PRIVATE Qt6::Widgets user32 dwmapi)
+target_link_libraries(qt-demo PRIVATE Qt6::Widgets user32 dwmapi imm32)
 
 target_compile_definitions(qt-demo PRIVATE
     UNICODE

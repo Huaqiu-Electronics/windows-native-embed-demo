@@ -225,18 +225,30 @@ export async function runAutotest(
     };
   });
 
-  await step('AC-09', 'AC-09 / AC-10', 'Focus lands in the Qt child and Qt stays interactive', async () => {
+  await step('AC-09', 'AC-09 / AC-10', 'Focus and input reach the embedded Qt window', async () => {
     const focus = runtime.windows.focusHost();
     const snapshot = runtime.snapshot();
     const pong = await runtime.ping();
+    // Focus alone proves nothing about the mouse: a click goes to whatever window
+    // the z-order puts under the cursor, and Chromium's web content shares this
+    // exact rectangle. Ask Windows the same question a click would.
+    const hit = runtime.windows.hitTestHost();
+    await delay(300);
+    const screenshot = await capture(electronHwnd(), '13-input-routing');
     return {
-      ok: focus.focused && snapshot.state === 'ATTACHED' && pong.lastQtEvent === 'pong',
+      ok:
+        focus.focused &&
+        snapshot.state === 'ATTACHED' &&
+        pong.lastQtEvent === 'pong' &&
+        (hit.isChild || hit.isHost),
       detail: {
         focus,
         expectedTarget: snapshot.qtHwnd,
         lastQtEvent: pong.lastQtEvent,
-        note: 'Keyboard/mouse behaviour beyond focus must be checked interactively (see docs/test-report.md).',
+        hitTest: hit,
+        note: 'Hit test proves routing only; actual clicks and keys are exercised interactively (see docs/test-report.md).',
       },
+      screenshot,
     };
   });
 

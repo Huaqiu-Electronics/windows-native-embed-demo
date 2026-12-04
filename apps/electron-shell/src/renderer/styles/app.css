@@ -356,21 +356,21 @@ button {
   color: var(--accent);
 }
 
-.workspace__overlay-tag {
-  position: absolute;
-  top: 8px;
-  left: 10px;
+/*
+ * Sits *above* the surface, not inside it: the embedded application is a native
+ * window covering the whole workspace rectangle, so DOM drawn on top of that
+ * rectangle is hidden behind it. This strip stays visible in every screenshot.
+ */
+.workspace__tag {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   font-family: var(--mono);
   font-size: 10.5px;
   color: var(--text-dim);
-  background: rgba(15, 17, 21, 0.82);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 2px 7px;
-  pointer-events: none;
+  padding: 0 2px 0;
+  margin-bottom: 6px;
 }
 
 /* ------------------------------------------------------------------- status */

@@ -40,7 +40,7 @@ importers:
         version: 5.9.3
 
   apps/electron-shell:
-    dependencies:
+    devDependencies:
       '@demo/win32-host':
         specifier: workspace:*
         version: link:../../packages/win32-host

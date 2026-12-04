@@ -205,6 +205,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   embedding_ = new NativeEmbedding(this);
   startedAt_ = QDateTime::currentMSecsSinceEpoch();
 
+  // Application-wide so a click on any child widget (not just the window itself)
+  // is enough to pull keyboard focus into the embedded Qt UI.
+  qApp->installEventFilter(this);
+
   buildUi();
   applyTheme();
 
@@ -223,6 +227,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   connect(timer_, &QTimer::timeout, this, &MainWindow::tick);
   timer_->start();
   tick();
+
+  // The widget trace needs a completed layout pass, so it runs once the first
+  // frame has been shown rather than at the end of buildUi().
+  QTimer::singleShot(400, this, [this]() { traceWidgets(); });
 
   appendEvent(QStringLiteral("Qt application started (standalone mode)"));
   appendEvent(QStringLiteral("PID %1 · HWND %2")
@@ -302,6 +310,7 @@ void MainWindow::buildUi() {
   counterLayout->addWidget(plus);
   connect(minus, &QPushButton::clicked, this, [this]() { bumpCounter(-1); });
   connect(plus, &QPushButton::clicked, this, [this]() { bumpCounter(1); });
+  plusButton_ = plus;
 
   auto* counterContent = new QWidget();
   auto* counterBox = new QVBoxLayout(counterContent);
@@ -335,6 +344,10 @@ void MainWindow::buildUi() {
   selectionLabel_->setObjectName(QStringLiteral("hintLabel"));
   connect(nameInput_, &QLineEdit::textChanged, this, [this](const QString& text) {
     selectionLabel_->setText(QStringLiteral("Text length: %1").arg(text.size()));
+    // Same reason as the counter: proof that keystrokes reach Qt, without a
+    // screenshot in the loop.
+    ControlChannel::logDiagnostic(
+        QStringLiteral("text input length=%1").arg(text.size()));
   });
 
   auto* inputContent = new QWidget();
@@ -426,6 +439,10 @@ void MainWindow::bumpCounter(int delta) {
   counter_ += delta;
   counterLabel_->setText(QString::number(counter_));
   appendEvent(QStringLiteral("Counter → %1").arg(counter_));
+  // Logged as well as drawn: a headless check can then prove that a *real* mouse
+  // click arrived instead of inferring it from a screenshot.
+  ControlChannel::logDiagnostic(
+      QStringLiteral("counter %1 (button clicked)").arg(counter_));
 }
 
 namespace {
@@ -531,11 +548,97 @@ void MainWindow::traceGeometry(const char* what) {
               reinterpret_cast<qintptr>(::GetParent(hwnd))))));
 }
 
-void MainWindow::moveEvent(QMoveEvent* event) {
-  QMainWindow::moveEvent(event);
-  traceGeometry("move");
+// Opt-in widget trace (QT_DEMO_TRACE_WIDGETS=1). Prints the screen rectangle of
+// the widgets a human is expected to click, so an automated input test can aim at
+// the real control instead of guessing coordinates from a screenshot.
+//
+// The origin comes from Win32 ClientToScreen, not from Qt, because Qt reports
+// global coordinates in device-independent pixels while the mouse lives in physical
+// pixels. Mixing the two produces a click that lands tens of pixels off at 125%
+// scaling - which is exactly the bug this trace was added to find.
+void MainWindow::traceWidgets() {
+  if (!qEnvironmentVariableIsSet("QT_DEMO_TRACE_WIDGETS")) {
+    return;
+  }
+  const HWND hwnd =
+      reinterpret_cast<HWND>(static_cast<qintptr>(nativeHandle()));
+  if (hwnd == nullptr) {
+    return;
+  }
+  POINT clientOrigin{0, 0};
+  if (::ClientToScreen(hwnd, &clientOrigin) == FALSE) {
+    return;
+  }
+  const qreal dpr = devicePixelRatioF();
+  const auto report = [this, hwnd, clientOrigin, dpr](const char* name,
+                                                      QWidget* widget) {
+    if (widget == nullptr) {
+      return;
+    }
+    // Widget-local (0,0) expressed in the window's client area, then scaled to
+    // physical pixels and offset by the client area's real screen position.
+    const QPoint local = widget->mapTo(this, QPoint(0, 0));
+    RECT client{0, 0, 0, 0};
+    ::GetClientRect(hwnd, &client);
+    ControlChannel::logDiagnostic(
+        QStringLiteral(
+            "widget %1 local=%2,%3 size=%4x%5 physical=%6,%7 sizePhysical=%8x%9 "
+            "client=%10x%11 dpr=%12")
+            .arg(QLatin1String(name))
+            .arg(local.x())
+            .arg(local.y())
+            .arg(widget->width())
+            .arg(widget->height())
+            .arg(clientOrigin.x + qRound(local.x() * dpr))
+            .arg(clientOrigin.y + qRound(local.y() * dpr))
+            .arg(qRound(widget->width() * dpr))
+            .arg(qRound(widget->height() * dpr))
+            .arg(client.right - client.left)
+            .arg(client.bottom - client.top)
+            .arg(dpr));
+  };
+  report("window", this);
+  report("nameInput", nameInput_);
+  report("plusButton", plusButton_);
+  report("notes", notes_);
+  report("eventList", eventList_);
 }
 
+// Clicking into the embedded UI must hand it the keyboard too. Windows delivers the
+// mouse press to the Qt child regardless of focus, but never moves focus across a
+// process boundary on its own -- so without this, clicks work and typing does not.
+//
+// The focus also has to be re-taken shortly after the click: activating the shell
+// window makes Chromium set focus on its own web-content window, which sits in the
+// host's input queue and wins the race against the SetFocus below.
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+  const bool pressed = event->type() == QEvent::MouseButtonPress ||
+                       event->type() == QEvent::MouseButtonDblClick;
+  if (pressed && isEmbedded()) {
+    takeKeyboardFocus();
+    for (const int delayMs : {60, 200, 500}) {
+      QTimer::singleShot(delayMs, this, [this]() {
+        if (isEmbedded()) {
+          takeKeyboardFocus();
+        }
+      });
+    }
+  }
+  return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::takeKeyboardFocus() {
+  QString detail;
+  if (!embedding_->ensureKeyboardFocus(&detail) &&
+      qEnvironmentVariableIsSet("QT_DEMO_TRACE_INPUT")) {
+    ControlChannel::logDiagnostic(
+        QStringLiteral("keyboard focus not acquired (%1)").arg(detail));
+  }
+}
+
+void MainWindow::moveEvent(QMoveEvent* event) {  QMainWindow::moveEvent(event);
+  traceGeometry("move");
+}
 void MainWindow::resizeEvent(QResizeEvent* event) {
   QMainWindow::resizeEvent(event);
   traceGeometry("resize");
@@ -549,13 +652,20 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
     return;
   }
   repaintAll();
-  for (const int delayMs : {0, 60, 200}) {
+  // 500 ms and 1 s are not padding: the first passes can run before Windows has
+  // committed the resized surface, and only the widget that updates on its own (the
+  // clock) comes back. The later passes catch the surface once it exists, which is
+  // what turns a half-drawn workspace into a complete one a moment after attach.
+  for (const int delayMs : {0, 60, 200, 500, 1000}) {
     QTimer::singleShot(delayMs, this, [this]() {
       if (isEmbedded()) {
         repaintAll();
       }
     });
   }
+  // The host resizes us after the initial trace (the toolbar strip grows), so the
+  // printed coordinates would otherwise describe a geometry that no longer exists.
+  QTimer::singleShot(250, this, [this]() { traceWidgets(); });
 }
 
 void MainWindow::repaintAll() {
@@ -612,6 +722,9 @@ bool MainWindow::attachToHost(const QString& hostHwnd, QString* error) {
 
   updateEmbeddingStatus();
   appendEvent(QStringLiteral("Attached to host %1").arg(HexHandle(host)));
+  // Coordinates only mean something once the window is a child of the host, so
+  // the trace is emitted again here with the post-reparenting origin.
+  traceWidgets();
   return true;
 }
 
@@ -664,6 +777,29 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message,
       if (style != nullptr && style->styleNew != 0) {
         style->styleNew |= WS_CHILD;
         style->styleNew &= ~static_cast<LONG>(WS_POPUP);
+      }
+    }
+    // Messages that decide whether typing can ever work. Without this trace there
+    // is no way to tell "the keystroke never arrived" from "Qt dropped it because
+    // it does not consider itself the active window".
+    if (msg != nullptr && qEnvironmentVariableIsSet("QT_DEMO_TRACE_INPUT")) {
+      switch (msg->message) {
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS:
+        case WM_ACTIVATE:
+        case WM_KEYDOWN:
+        case WM_CHAR:
+          ControlChannel::logDiagnostic(
+              QStringLiteral("win32 msg=%1 wParam=%2")
+                  .arg(msg->message == WM_SETFOCUS ? "WM_SETFOCUS"
+                       : msg->message == WM_KILLFOCUS ? "WM_KILLFOCUS"
+                       : msg->message == WM_ACTIVATE ? "WM_ACTIVATE"
+                       : msg->message == WM_KEYDOWN ? "WM_KEYDOWN"
+                                                     : "WM_CHAR")
+                  .arg(static_cast<qulonglong>(msg->wParam)));
+          break;
+        default:
+          break;
       }
     }
   }

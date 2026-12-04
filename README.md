@@ -5,8 +5,12 @@ loop, embedded as a first-class workspace tab inside an **Electron + React** she
 nothing but Win32 `SetParent()`.
 
 The point of the demo is the *lifecycle*, not the one-liner: attach, resize, tab switching,
-focus, detach, reattach, crash, restart, DPI handling, packaging — each verified with recorded
-evidence, not assumed.
+focus, **real** mouse and keyboard input, detach, reattach, crash, restart, DPI handling,
+packaging — each verified with recorded evidence, not assumed.
+
+Current state: 17/17 automated steps pass, plus a real-input check (5/5) that clicks the
+embedded `+` button and types into the embedded text field, and a 4/4 DPI matrix. Details in
+`docs/test-report.md`.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -53,7 +57,8 @@ native addon are usable.
 | `pnpm install` | install workspace dependencies (approve build scripts when pnpm asks) |
 | `pnpm build` | Qt app (CMake+Ninja) → `windeployqt` → Node-API addon (node-gyp) → tsc → esbuild |
 | `pnpm dev` | environment check, build, then launch the shell with the Qt binary wired up |
-| `pnpm test` | build (unless `-NoBuild`), run `--demo-autotest`, check for orphaned Qt processes, print the report |
+| `pnpm test` | build (unless `-NoBuild`), run `--demo-autotest`, check for orphaned Qt processes, run the real-input check, print the report |
+| `pnpm input-check` | drive a real mouse click and real keystrokes into the embedded Qt widgets and verify the counter and text field changed |
 | `pnpm dpi` | run the shell at 100/125/150/200 % device scale and verify native/CSS geometry matches |
 | `pnpm package` | lay out a redistributable Qt runtime, then build `artifacts/packaged/win-unpacked` |
 | `pnpm package -- -SmokeTest` | additionally start the *packaged* exe, attach Qt, screenshot it (AC-20) |
@@ -88,10 +93,10 @@ Qt can also be started with no Electron at all:
 .\apps\qt-demo\build\bin\qt-demo.exe
 ```
 
-## Two architectural requirements you must not "optimise away"
+## Three architectural requirements you must not "optimise away"
 
-These two switches are set in `apps/electron-shell/src/main/index.ts` and they are the
-difference between a visible embedded window and a black rectangle:
+**1. Two Chromium switches.** They are set in `apps/electron-shell/src/main/index.ts` and they
+are the difference between a visible embedded window and a black rectangle:
 
 ```ts
 app.commandLine.appendSwitch('disable-direct-composition');
@@ -113,6 +118,31 @@ Consequences worth knowing: `webContents.capturePage()` cannot see the native wi
 screenshots here are real Win32 screen captures of the window rectangle), and the renderer
 runs with software rasterisation.
 
+**2. The host must be kept above Chromium's web-content window.** The host HWND and
+`Chrome_RenderWidgetHostHWND` are siblings, and Chromium re-creates its content window on
+activation, tab switch and navigation — the new one lands on top of the host. Because that
+window is `WS_EX_TRANSPARENT`, the Qt pixels stay visible while every click is swallowed: the
+UI looks fine and is completely dead. `window-manager.ts` therefore re-raises the host after
+every create/resize/show/focus and runs a 500 ms guard while the workspace is visible
+(`raiseHost()`), and `ipc.ts` logs a hit-test of the workspace centre after attach:
+
+```
+workspace hit-test -> Qt683QWindowIcon      # clicks will land on Qt
+workspace hit-test -> Chrome_RenderWidgetHostHWND   # warn: covered, guard lost a race
+```
+
+A consequence for the UI: nothing may be positioned *inside* the surface rectangle — DOM
+cannot paint above a native child — which is why the workspace badge is a strip above the
+surface, not an overlay.
+
+**3. Keyboard focus is not inherited across processes.** Mouse events are hit-tested and
+delivered to the child regardless of focus, but keystrokes go to the focused window of the
+foreground thread's input queue. The Qt app joins its queue with the host's
+(`AttachThreadInput`), takes focus on every mouse press, and creates an IME context for the
+child — without that, a Chinese IME turns every key into `VK_PROCESSKEY` and no `WM_CHAR` is
+ever produced. Both live in `NativeEmbedding::ensureKeyboardFocus()` /
+`ensureImeContext()`; deleting them makes the embedded app click-only.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -123,6 +153,10 @@ runs with software rasterisation.
 | `DEMO_CONSOLE_LOG` | `0` mutes the terminal mirror of the event log |
 | `DEMO_DEBUG_PROTOCOL` | `1` logs every JSON-Lines frame in both directions |
 | `QT_DEMO_TRACE_GEOMETRY` | `1` makes the Qt app log move/resize/paint geometry to stderr |
+| `QT_DEMO_TRACE_WIDGETS` | `1` logs widget rects in window-local **and** physical screen coordinates on attach/resize |
+| `QT_DEMO_TRACE_INPUT` | `1` logs every mouse/key event the Qt app receives (the only way to tell "key never arrived" from "widget ignored it") |
+| `QT_DEMO_KEEP_FRAME` | `1` keeps the decorated frame while embedded (debugging only) |
+| `CDP_PORT` | debug port used by `scripts/input-check.ps1` and the CDP helper (default 9333) |
 | `ELECTRON_MIRROR` | `https://npmmirror.com/mirrors/electron/` for slow networks |
 
 ## Repository layout
@@ -131,7 +165,7 @@ runs with software rasterisation.
 apps/electron-shell/    Electron main + preload + React renderer (esbuild bundles)
 apps/qt-demo/           Qt 6 Widgets demo application (CMake)
 packages/win32-host/    Node-API addon: host HWND, child registration, DPI/DIP conversion
-scripts/                build / dev / clean / doctor / test / package / capture / dpi
+scripts/                build / dev / clean / doctor / test / input-check / package / capture / dpi
 docs/                   this spec, architecture notes, acceptance report
 artifacts/              screenshots + machine-readable test reports (kept in git)
 ```
@@ -144,6 +178,11 @@ artifacts/              screenshots + machine-readable test reports (kept in git
 | `cl.exe is still not on PATH` | install the *Desktop development with C++* workload; `vswhere` must find it |
 | `ERR_PNPM_IGNORED_BUILDS` after `pnpm install` | `pnpm approve-builds --all` (electron, esbuild, electron-winstaller) |
 | Qt window embeds but the workspace stays black | someone removed `disable-gpu` / `disable-direct-composition` (see above) |
+| Qt is visible but clicks and typing do nothing | the host is behind Chromium's content window; check the `workspace hit-test` line in the event log and the 500 ms guard in `window-manager.ts` |
+| Qt redraws only the clock after clicking **Focus Qt** | same cause as above: Chromium rebuilt its content window and covered the host |
+| Clicks work, typing does nothing | keyboard focus / IME context was lost: `AttachThreadInput` + `SetFocus` + `ImmCreateContext` live in `NativeEmbedding`; check `QT_DEMO_TRACE_INPUT=1` output |
+| The native size is wrong at 125 %/150 % scaling | the rectangle must come from the renderer's `devicePixelRatio`, not the host DPI (`dprMatchesHost` is diagnostics only) |
+| `attach` fails with "the workspace has not been measured yet" | a cold-start race; `ipc.ts` awaits the first measurement for up to 5 s — if it still fails, the DOM has not laid out the workspace |
 | Qt window embeds, then content looks squashed or partly blank | the widget tree is smaller than the workspace; the Qt page scrolls, and after a resize the app repaints its whole tree (see architecture §5) |
 | `node-gyp` rebuild fails | open a *Developer PowerShell for VS*; the addon needs the same MSVC as Qt |
 | Screenshots come out black or show another app | another window was maximised over it; `capture-window.ps1` promotes the target to topmost before capturing, so re-run the capture |
