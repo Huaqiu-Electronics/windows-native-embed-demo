@@ -13,6 +13,7 @@ class QPushButton;
 class QTimer;
 class QDialog;
 class QWidget;
+class GlPreview;
 class NativeEmbedding;
 
 class MainWindow : public QMainWindow {
@@ -32,6 +33,15 @@ class MainWindow : public QMainWindow {
   void appendEvent(const QString& message);
   void updateEmbeddingStatus();
   QString styleSummary() const;
+
+  // Live GL state of the embedded window, reported over the control channel so a
+  // headless check can prove the native GL surface is still animating.
+  QString glSummary() const;
+
+  // The host tells us its surface was exposed again (restore from minimized,
+  // another window was covering us, the shell regained focus). Qt's backing store
+  // is intact but Windows discarded the pixels, so nothing repaints by itself.
+  void handleExposed(const QString& reason);
 
   // AC-19 probe: show the demo dialog without entering a nested event loop so the
   // harness can inspect its native window, then close it again.
@@ -68,6 +78,8 @@ class MainWindow : public QMainWindow {
   QLabel* counterLabel_ = nullptr;
   QLabel* embeddingLabel_ = nullptr;
   QLabel* selectionLabel_ = nullptr;
+  QLabel* glLabel_ = nullptr;
+  GlPreview* glPreview_ = nullptr;
   QLineEdit* nameInput_ = nullptr;
   QPlainTextEdit* notes_ = nullptr;
   QListWidget* eventList_ = nullptr;

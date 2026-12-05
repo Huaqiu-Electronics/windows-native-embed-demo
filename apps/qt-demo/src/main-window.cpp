@@ -12,6 +12,7 @@
 #include "main-window.h"
 
 #include "control-channel.h"
+#include "gl-preview.h"
 #include "native-embedding.h"
 
 #include <QCloseEvent>
@@ -267,6 +268,17 @@ QString MainWindow::styleSummary() const {
   return embedding_ != nullptr ? embedding_->styleSummary() : QString();
 }
 
+QString MainWindow::glSummary() const {
+  if (glPreview_ == nullptr) {
+    return QStringLiteral("glPreview missing");
+  }
+  // One line, pipe separated: cheap to log and to parse in the Electron side.
+  return QStringLiteral("%1|%2|%3|%4|%5")
+      .arg(glPreview_->vendor(), glPreview_->renderer(), glPreview_->version())
+      .arg(glPreview_->frames())
+      .arg(glPreview_->error());
+}
+
 void MainWindow::buildUi() {
   // Everything sits inside a scroll area: the workspace can be smaller than the
   // natural height of this page (or a user can shrink the standalone window), and
@@ -341,6 +353,25 @@ void MainWindow::buildUi() {
       QStringLiteral("Styles and parent window are managed by NativeEmbedding."), nullptr);
   embeddingHint->setObjectName(QStringLiteral("hintLabel"));
   embeddingHint->setWordWrap(true);
+
+  // ---- native OpenGL, inside the first screen -----------------------------
+  // The GL surface has to be *visible at the same time* as the DOM's WebGL canvas,
+  // which is what makes this a coexistence demo rather than two screenshots. A card
+  // in the top row keeps it on the first screen; a 170 px strip anywhere below the
+  // input pushed the input out of view, and pushing the strip lower hid the triangle
+  // instead. The label is refreshed once a second with the frame counter.
+  glPreview_ = new GlPreview();
+  glLabel_ = new QLabel(QStringLiteral("initialising…"), nullptr);
+  glLabel_->setObjectName(QStringLiteral("hintLabel"));
+  glLabel_->setWordWrap(true);
+
+  auto* glContent = new QWidget();
+  auto* glLayout = new QVBoxLayout(glContent);
+  glLayout->setContentsMargins(0, 0, 0, 0);
+  glLayout->setSpacing(4);
+  glLayout->addWidget(glPreview_);
+  glLayout->addWidget(glLabel_);
+  topRow->addWidget(MakeCard(QStringLiteral("OPENGL (QT)"), glContent), 4);
 
   auto* embeddingContent = new QWidget();
   auto* embeddingBox = new QVBoxLayout(embeddingContent);
@@ -448,6 +479,12 @@ void MainWindow::tick() {
   uptimeLabel_->setText(QStringLiteral("%1 · uptime %2s")
                             .arg(now.toString(QStringLiteral("yyyy-MM-dd")))
                             .arg(seconds));
+
+  if (glLabel_ != nullptr && glPreview_ != nullptr) {
+    glLabel_->setText(QStringLiteral("frames %1 · %2")
+                          .arg(glPreview_->frames())
+                          .arg(glPreview_->description()));
+  }
 }
 
 void MainWindow::bumpCounter(int delta) {
@@ -689,6 +726,24 @@ void MainWindow::repaintAll() {
     widget->update();
   }
   update();
+}
+
+void MainWindow::handleExposed(const QString& reason) {
+  if (!isEmbedded()) {
+    return;
+  }
+  appendEvent(QStringLiteral("expose (%1)").arg(reason));
+  // One full repaint is normally enough; the second sweep covers the case where
+  // the first lands before DWM has finished restoring the window's surface.
+  embedding_->forceFullRepaint();
+  QTimer::singleShot(120, this, [this]() {
+    if (isEmbedded()) {
+      repaintAll();
+      if (embedding_ != nullptr) {
+        embedding_->forceFullRepaint();
+      }
+    }
+  });
 }
 
 void MainWindow::paintEvent(QPaintEvent* event) {

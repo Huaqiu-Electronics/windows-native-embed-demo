@@ -71,6 +71,20 @@ export interface GpuInfo {
   auxAttributes: Record<string, unknown>;
 }
 
+/**
+ * Live state of the Qt window's own OpenGL surface, as reported by the Qt process
+ * in its `pong` reply. `frames` is the number of GL frames it has drawn since
+ * start, so two samples a second apart prove the animation is really running.
+ */
+export interface QtGlInfo {
+  vendor: string;
+  renderer: string;
+  version: string;
+  frames: number;
+  error: string;
+  sampledAt: string;
+}
+
 
 export interface DemoSnapshot {
   state: LifecycleState;
@@ -97,6 +111,7 @@ export interface DemoSnapshot {
   qtExecutable: string | null;
   compositor: CompositorInfo;
   gpu: GpuInfo | null;
+  qtGl: QtGlInfo | null;
   log: LogEntry[];
   error: string | null;
 }

@@ -11,14 +11,17 @@ mouse button and types real keystrokes into the embedded Qt window.
 
 | | |
 | --- | --- |
-| Date | 2026-12-05 |
+| Date | 2026-12-06 |
 | Automated pass | 17/17, ~45 s wall clock |
-| Report file | `artifacts/test-report/autotest-2026-12-05T16-32-57-087Z.json` |
+| Report file | `artifacts/test-report/autotest-2026-12-05T17-28-15-965Z.json` |
 | Real-input check | 5/5, `artifacts/test-report/input-check.json` |
 | Packaged build | PASS — smoke test reached `ATTACHED` |
 | DPI matrix | 4/4, `artifacts/test-report/dpi-scaling.json` |
-| Compositor matrix | 4 modes, `artifacts/test-report/gpu-matrix.json` (see `docs/gpu-experiment.md`) |
-| Screenshots | `artifacts/screenshots/01..13`, `dpi-100/125/150/200`, `gpu-mode-A/B/C/D` |
+| Compositor matrix | 4 modes, first frame + 30 s soak, `artifacts/test-report/gpu-matrix.json` (see `docs/gpu-experiment.md`) |
+| Mode C repeatability | 6 runs, `artifacts/test-report/gpu-mode-c-repeat.json` |
+| Window lifecycle | A and B, 4/4 each: `presentation-A.json`, `presentation-B.json`; mode C recorded for contrast in `presentation-C.json` |
+| DOM WebGL + Qt OpenGL | A and B, 5/5 each: `gl-coexist-A.json`, `gl-coexist-B.json` |
+| Screenshots | `artifacts/screenshots/01..13`, `dpi-100/125/150/200`, `gpu-mode-A/B/C/D` (+ `-soak`), `lifecycle-A/B-*`, `gl-A/B-*` |
 
 ## 1. Environment
 
@@ -33,7 +36,7 @@ Recorded by the run itself (`environment` block of the JSON report):
 | pnpm / node-gyp | 11.28.5 / 11.5.0 |
 | GPU | Intel Iris Xe (ANGLE D3D11, driver 32.0.101.7088) selected; NVIDIA RTX 3060 Laptop present |
 | Compositor profile | **B** — `disable-direct-composition` + `disable-gpu-compositing` (GPU process kept) |
-| Display | one monitor, 1920×1080 physical, **125 % scaling, 120 DPI** |
+| Display | one monitor, 1920×1080 physical, **125 % scaling, 120 DPI, 165 Hz** |
 
 The scaling is part of the environment now, not a simulation: this desktop runs at 125 %,
 so every run in this report crosses the CSS-pixel → physical-pixel boundary for real
@@ -42,8 +45,10 @@ reason AC-17 can only be partially demonstrated (see §5.1).
 
 The compositor profile is a measured choice, not a default inherited from Chromium: mode B
 keeps hardware WebGL/WebGPU/video decode and GPU rasterisation while the embedded window stays
-correct, whereas mode A disables the GPU entirely and mode C loses the child's pixels after a
-few seconds of use. The matrix behind that statement is in `docs/gpu-experiment.md`.
+correct, whereas mode A disables the GPU entirely and mode C — GPU page compositing without
+DirectComposition — usually presents nothing at all, and is not even deterministic about it
+(`docs/gpu-experiment.md` §3.1, `gpu-mode-c-repeat.json`). The matrix behind that statement is in
+`docs/gpu-experiment.md`.
 
 ## 2. How to reproduce
 
@@ -53,7 +58,9 @@ pnpm build
 pnpm test          # 17 acceptance steps, screenshots, exit code 0
 pnpm input-check   # real mouse click + real keystrokes into the embedded window
 pnpm dpi           # 100 / 125 / 150 / 200 % matrix
-pnpm gpu-matrix    # A/B/C/D compositor profiles: visibility, GPU features, benchmarks
+pnpm gpu-matrix    # A/B/C/D compositor profiles: visibility, GPU features, benchmarks, 30 s soak
+pnpm presentation-check -- -Mode B   # minimize / occlusion / tab / resize, judged from pixels
+pnpm gl-coexist -- -Mode B           # Qt GL + DOM WebGL frame counters across the same transitions
 pnpm package -- -SmokeTest
 ```
 
@@ -69,13 +76,13 @@ append their own findings to the same report, so console and document cannot dri
 | --- | --- | --- | --- |
 | AC-01 Electron starts independently | PASS | in-app | window `0x680DE4` 1280×816 at 128,0, `01-electron-home.png` |
 | AC-02 Qt runs as a separate process | PASS | in-app | PID 36476, HWND `0x00200da0`, spawned by the shell |
-| AC-03 Qt runs standalone | PASS | in-app | `parentHwnd 0x0`, class `Qt683QWindowIcon`, style `0x96CF0000`, `02-qt-standalone-from-shell.png` |
+| AC-03 Qt runs standalone | PASS | in-app | `parentHwnd 0x0`, class `Qt683QWindowOwnDCIcon`, style `0x96CF0000`, `02-qt-standalone-from-shell.png` |
 | AC-04 Qt embedded in the workspace | PASS | in-app | `ATTACHED`, child `0x00200da0` in host `0x330E16`, `03-qt-embedded.png` |
 | AC-05 Qt HWND is a real child of the host | PASS | in-app (same step) | `isChildOfHost true`, `isTopLevel false`, live `GetParent` |
 | AC-06 Resize propagates | PASS | in-app | client 1563×559 → 1288×375 on both sides, `04-qt-embedded-resized.png` |
 | AC-07 Tab switch hides, does not kill | PASS | in-app | `hostVisible=false`, process running, state `ATTACHED`, `05-tab-switch-other.png` |
 | AC-08 Returning restores visibility | PASS | in-app | `hostVisible=true`, `06-tab-switch-back.png` |
-| AC-09 Qt receives focus and input | PASS | in-app + external | hit-test lands on `Qt683QWindowIcon`, `focus moved to 0x200DA0`, plus a real click and real typing (§4.5), `13-input-routing.png` |
+| AC-09 Qt receives focus and input | PASS | in-app + external | hit-test lands on `Qt683QWindowOwnDCIcon` (`isChild true`, `isHost false`), `focus moved to 0x300662`, plus a real click and real typing (§4.5), `13-input-routing.png` |
 | AC-10 Controls stay functional | PASS | external (real input) | counter 0→1 and text field 0→5 characters while embedded, `13-input-routing.png` |
 | AC-11 Detach returns to standalone | PASS | in-app | `parentHwnd 0x0`, `isTopLevel true`, geometry 1368×997 restored, `07-qt-detached*.png` |
 | AC-12 Reattach after detach | PASS | in-app | `parentHwnd == host`, `08-qt-reattached.png` |
@@ -128,7 +135,7 @@ exactly the trap §18 warns about ("do not assume a successful launch means succ
 embedding").
 
 The attach path also runs a hit test immediately after registering the child and records it
-in the event log — `workspace hit-test -> Qt683QWindowIcon`. That line exists because the
+in the event log — `workspace hit-test -> Qt683QWindowOwnDCIcon`. That line exists because the
 first version of this demo embedded the window correctly and still could not be clicked
 (§6.5).
 
@@ -186,11 +193,16 @@ All five checks pass:
 
 ```
 PASS shell window is foreground before input        foreground 0x1E0BFC
-PASS the click point belongs to the embedded Qt window   className Qt683QWindowIcon
+PASS the click point belongs to the embedded Qt window   className Qt683QWindowOwnDCIcon
 PASS the Qt counter reacted to the click            counter 1 (button clicked)
-PASS keyboard focus moved into the embedded Qt window    focusClassName Qt683QWindowIcon
+PASS keyboard focus moved into the embedded Qt window    focusClassName Qt683QWindowOwnDCIcon
 PASS the Qt text field received the keystrokes      expectedLength 5, observedLength 5
 ```
+
+The class name is `Qt683QWindowOwnDCIcon` rather than `Qt683QWindowIcon` because the window now
+hosts a `QOpenGLWidget`: Qt switches the top-level to an own-DC window for GL. Neither the
+checks nor the focus path may compare class names for that reason — they compare handles
+(`isChild`/`isHost`, `GetGUIThreadInfo().hwndFocus`).
 
 ![Real click and real typing inside the embedded window](../artifacts/screenshots/13-input-routing.png)
 
@@ -319,6 +331,68 @@ the clock (§6.8).
 
 ![Packaged application](../artifacts/screenshots/11-packaged-app.png)
 
+### 4.12 Window lifecycle: minimize, occlusion, tab return, resize
+
+This is the check that a hit test cannot answer. The workspace was driven through four
+transitions and its pixels were captured after each one
+(`scripts/presentation-check.ps1`, `artifacts/test-report/presentation-A.json` and
+`presentation-B.json`):
+
+| Transition | Mode A | Mode B | Content after / before |
+| --- | --- | --- | --- |
+| restore from minimized | clean | clean | 100 % |
+| uncovered after another app was maximized | clean | clean | 100 % |
+| another tab, then back | clean | clean | 100 % |
+| shrink to 900×700 and back to 1280×816 | clean | clean | 100 % |
+
+"Clean" means: the magenta paint marker is present *and* the surface coverage — the share of
+pixels above luminance 140 — is at least 75 % of the baseline. In practice the surface sits at
+3.02–3.06 % of the workspace on every row, the worst measured loss is 0.66 % of the baseline, and
+a surface that presents nothing scores 0.00 % (modes C and D, §4.10).
+
+The interesting number is the one that is *not* used as a criterion: the raw pixel difference is
+0.58–2.04 % after a transition (0.58 % after a restore, around 2.0 % after occlusion, tab return
+and resize), entirely because the OpenGL triangle and the clock moved. Judging by "few pixels
+changed" would have declared a perfectly restored workspace dirty; judging by coverage declares
+it clean and still catches the real failure, because a lost surface takes its coverage with it.
+
+Both modes pass, which matters: profile A is the software fallback and it has to survive the
+same lifecycle, not just attach.
+
+![Uncovered after another window was maximized](../artifacts/screenshots/lifecycle-B-after-occlusion.png)
+
+### 4.13 Two GPU consumers in one tab
+
+`scripts/gl-coexist.ps1` runs a live `QOpenGLWidget` inside the embedded Qt window and a WebGL
+canvas in the DOM of the same tab, then samples both frame counters before and after every
+transition (`artifacts/test-report/gl-coexist-A.json`, `-B.json`):
+
+| Transition | Mode A: Qt / DOM frames | Mode B: Qt / DOM frames |
+| --- | --- | --- |
+| just attached | +85 / +225 | +83 / +220 |
+| restore from minimized | +84 / +221 | +84 / +222 |
+| uncovered after occlusion | +87 / +221 | +84 / +221 |
+| another tab, then back | +85 / +225 | +88 / +221 |
+| resize down and back | +84 / +223 | +84 / +223 |
+
+Both sides keep drawing through every transition, in both profiles: 5/5 per mode. The GL strings
+are reported rather than assumed, and they differ by profile. In mode B both stacks are hardware:
+Qt gets `Intel(R) Iris(R) Xe Graphics / 4.6.0 - Build 32.0.101.7088` and the DOM gets
+`ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)`. In
+mode A only Qt is hardware: `--disable-gpu` applies to the Chromium side, so the DOM canvas falls
+back to `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader
+driver)` while Qt — a separate process — keeps the Iris Xe. The QOpenGLWidget is therefore
+independent of the shell's GPU switches, which is the point: two GL consumers, two unrelated
+device stacks, one tab.
+
+![Qt OpenGL and DOM WebGL in one tab](../artifacts/screenshots/gl-B-after-attach.png)
+
+Two things this does *not* prove. The DOM canvas is 74×22 CSS pixels, deliberately small because
+it must live in the strip above the workspace rectangle (§4.1 of the architecture notes) — this
+is coexistence, not a frame-rate benchmark of large WebGL content next to a large GL child. And
+the sampled window (1.2 s) measures "still animating", not frame pacing: 84 Qt frames and ~220
+DOM frames per sample are consistent with the 165 Hz panel and Qt's 16 ms timer, nothing more.
+
 ## 5. Known limitations
 
 These are stated because the spec asks for them, not as disclaimers: each one is a real
@@ -396,6 +470,19 @@ not a distribution.
 Multiple embedded native windows at once, native windows inside a `BrowserView`/`WebContentsView`,
 touch and pen input, and hibernation/session-restore behaviour were left out — the spec asks
 for the simplest implementation that proves the required behaviour.
+
+### 5.9 What the lifecycle matrix does not cover
+
+Four transitions on one monitor, in two profiles. Not covered: moving the shell between
+differently scaled monitors while Qt is attached (there is no second monitor, §5.1), hibernation
+and session restore, Windows' "show desktop" / virtual-desktop switching, RDP disconnects, and
+a cover window that is *layered* rather than a normal top-level window. The occlusion case is
+driven with a maximized console window plus a real mouse click, because
+`SetForegroundWindow` is refused across processes — that is a faithful reproduction of "another
+app covered the window and the user clicked back", but it is not every way a window can come back.
+
+The 165 Hz panel matters for one number: the frame counters in §4.13 are consistent with it, so
+they prove "still animating", not a frame budget.
 
 ## 6. Defects found while building this
 
@@ -500,7 +587,7 @@ to the focused window of the *foreground queue*, which was Chromium's web conten
 `AttachThreadInput`, calls `SetFocus` on the Qt child, and stays joined while embedded.
 `MainWindow` triggers it on every mouse press and re-asserts it 60/200/500 ms later, because
 activating the shell makes Chromium take focus back on its own schedule. The proof is
-`GetGUIThreadInfo(foreground thread).hwndFocus == Qt683QWindowIcon` while typing, recorded
+`GetGUIThreadInfo(foreground thread).hwndFocus == Qt683QWindowOwnDCIcon` while typing, recorded
 by `scripts/input-check.ps1`.
 
 ### 6.7 The IME ate the keystrokes
@@ -550,20 +637,80 @@ screenshot showed the full Qt UI, the paint marker was present, the hit test was
 whole acceptance pass was green.
 
 Ten seconds of real interaction later, the workspace was a clock on black — the user's original
-symptom, reproduced by a supported-looking configuration:
+symptom, reproduced by a supported-looking configuration. That capture is kept outside the
+screenshot directory (`docs/images/mode-c-after-input.png`), because `scripts/test.ps1` clears
+`artifacts/screenshots` before every pass and the current build no longer produces the
+"good first frame, then decay" sequence. What it reproduces is worse — with the GL widget in the
+window, mode C is empty from the first frame (`gpu-mode-C.png`: coverage 0.00 %, no marker,
+`darkFraction` 0.993, mean luma 13.1) and still empty after a 30 s soak, the same numbers as
+mode D.
 
-![Mode C after real input](../artifacts/screenshots/gpu-mode-C-after-input.png)
+![Mode C after real input, the original symptom](images/mode-c-after-input.png)
 
 The mechanism is not "Chromium paints over the child". It is that the GPU compositor's
 presentation discards the child's surface wherever the child has not repainted since the last
-frame, so only self-updating widgets survive. Two consequences for how this repository tests
+frame: with a widget-tree surface only self-updating widgets survived, and with the `QOpenGLWidget`
+the window is a single own-DC surface, so nothing does. Two consequences for how this repository tests
 things: an attach-time screenshot is not evidence of visibility, and a widget-level paint log is
 not evidence either — only composited pixels taken *after* interaction count. That is why the
 Qt app now has an opt-in paint marker (`QT_DEMO_PAINT_MARKER`) and why `scripts/gpu-matrix.ps1`
 judges magenta pixels rather than brightness: both themes are dark, so "is it light?" answers
 the wrong question.
 
-Mode C is kept in the matrix as a negative control, not as a supported profile.
+Mode C is kept in the matrix as a negative control, not as a supported profile — with one
+correction added after re-running it (`artifacts/test-report/gpu-mode-c-repeat.json`). Its
+outcome is a *race*, not a law: six recorded runs in one session gave `covered` five times and
+`visible` once (`covered` 3/3 when the mode ran alone, `covered`/`visible`/`covered` when it ran
+third in an A,B,C,D sequence, and one further run that held a full surface through the 30 s
+soak before its report was overwritten). Mode D — Chromium defaults, nothing disabled — was
+`covered` in every run, soak included. So the deterministic control is D, and C is only
+an illustration: it shows that "keep GPU compositing" *can* cost the child its pixels, not that
+it always will.
+
+The one run that started healthy is the most useful of the six, because the lifecycle check could
+run against it (`presentation-C.json`: baseline coverage 3.04 %, marker present).
+Minimize, tab return and resize each came back `wiped` — coverage 0.00 %, marker 0 — while the
+occlusion scenario, the only one driven by a real click through the whole shell plus an explicit
+raise, came back `clean` at 3.05 %. Mode C therefore presents *until something rebuilds its
+surface*, which is also the best argument for forcing a repaint after every transition (§4.12).
+
+![Mode C after attach: no surface at all](../artifacts/screenshots/gpu-mode-C.png)
+
+### 6.12 A dirty baseline produced a "clean" verdict
+
+The first version of the lifecycle check compared each post-transition screenshot with a
+baseline and called anything under 2 % changed "clean". One run reported `clean` for the
+occlusion scenario while the screen clearly showed nothing but the clock, with
+`markerFraction = 0` and `darkFraction = 0.993`. Two screenshots that are *identically broken*
+differ very little, so the verdict was a pure artefact of the metric.
+
+The cause of that particular baseline was mundane: Windows 11 Notepad is a single-instance
+application. `Start-Process notepad.exe <file>` handed the file to a Notepad process left over
+from an earlier run, the new process exited immediately, and the covering window stayed alive
+across runs — so the "baseline" was taken with another application maximized over the shell.
+`SetForegroundWindow` then failed (as it must, the caller is not the foreground process), which
+is why the scenario needed a real mouse click to come back.
+
+Three fixes, each of which is now part of the check rather than of this paragraph:
+
+* the baseline is measured before anything else and a baseline without the paint marker is
+  reported as the result, not used as a reference;
+* the verdict is based on content coverage, which a broken surface cannot fake (§5.2 of the
+  architecture notes);
+* the covering window is a plain console window killed by PID, because a cover that can survive
+  its own process is not a cover, it is a landmine for the next run.
+
+### 6.13 The GL strip pushed the input field out of the workspace
+
+Adding a 170 px OpenGL card above the text input made the real-input check fail in a very
+specific way: the click landed on the Qt window (hit test fine), the counter incremented, focus
+was in the Qt process — and the text field received nothing, because it had been pushed below
+the visible area of the 543 px embedded workspace. The check was clicking the coordinates the
+widget *reported*, which were correct and outside the window.
+
+The fix is layout, not test: the GL surface now shares the top row, at 96 px, where it is on the
+first screen together with the controls the demo is about. The lesson generalises — an embedded
+workspace is short, and any control the demo claims to test has to stay inside it.
 
 ## 7. Answer to the final engineering question (§19)
 

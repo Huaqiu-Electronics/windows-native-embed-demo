@@ -17,7 +17,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets OpenGL OpenGLWidgets)
 
 qt_standard_project_setup()
 
@@ -25,6 +25,8 @@ set(QT_DEMO_SOURCES
     src/main.cpp
     src/main-window.cpp
     src/main-window.h
+    src/gl-preview.cpp
+    src/gl-preview.h
     src/native-embedding.cpp
     src/native-embedding.h
     src/control-channel.cpp
@@ -36,7 +38,7 @@ set(QT_DEMO_SOURCES
 # is required (and none is created when the app runs standalone).
 add_executable(qt-demo WIN32 ${QT_DEMO_SOURCES} resources/app.rc)
 
-target_link_libraries(qt-demo PRIVATE Qt6::Widgets user32 dwmapi imm32)
+target_link_libraries(qt-demo PRIVATE Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets user32 dwmapi imm32)
 
 target_compile_definitions(qt-demo PRIVATE
     UNICODE

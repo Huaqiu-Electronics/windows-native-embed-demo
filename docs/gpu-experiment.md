@@ -40,7 +40,7 @@ bridge (`scripts/lib/gpu-probe.mjs`): open the Qt tab → launch → attach → 
 Three things are measured independently, because each of them can lie on its own:
 
 1. **Is the child actually on screen?** A hit test alone is not enough — it answered
-   `Qt683QWindowIcon` in every mode, including the ones where the workspace was black. The Qt
+   the same class name in every mode, including the ones where the workspace was black. The Qt
    app therefore paints a magenta square when `QT_DEMO_PAINT_MARKER=1`, and the script counts
    magenta pixels inside the workspace rectangle of a real Win32 screen capture. Both UI themes
    are dark, so brightness is not a usable signal; magenta appears nowhere else.
@@ -51,8 +51,9 @@ Three things are measured independently, because each of them can lie on its own
    (`gl.finish()`, without which hardware and software both look instantaneous), and a Canvas2D
    raster benchmark.
 
-Environment: Windows 10.0.26200 x64, Electron 38.8.6 / Chromium 140.0.7339.249, 125 % scaling
-(120 DPI), Intel Iris Xe (ANGLE D3D11) selected, NVIDIA RTX 3060 Laptop also present.
+Environment: Windows 10.0.26200 x64, Electron 38.8.6 / Chromium 140.0.7339.249, one 1920×1080
+panel at 125 % scaling (120 DPI) and 165 Hz, Intel Iris Xe (ANGLE D3D11) selected, NVIDIA RTX
+3060 Laptop also present.
 
 ## 3. Results
 
@@ -60,7 +61,7 @@ Environment: Windows 10.0.26200 x64, Electron 38.8.6 / Chromium 140.0.7339.249, 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A | yes | `disabled_software` | `disabled_software` | `unavailable_software` | `disabled_software` | SwiftShader (software) | 12 ms |
 | B | yes | `disabled_software` | `enabled` | `enabled` | `enabled` | Intel Iris Xe, ANGLE D3D11 | 13 ms |
-| C | **yes at 3 s, then degrades** | `enabled` | `enabled` | `enabled` | `enabled` | Intel Iris Xe, ANGLE D3D11 | 15 ms |
+| C | **inconsistent** — empty in 5 of 6 runs, full surface in 1 (§3.1) | `enabled` | `enabled` | `enabled` | `enabled` | Intel Iris Xe, ANGLE D3D11 | 15 ms |
 | D | **no** (workspace black) | `enabled` | `enabled` | `enabled` | `enabled` | Intel Iris Xe, ANGLE D3D11 | 13 ms |
 
 WebGL/WebGPU/OpenGL feature status: A `unavailable_software`, B `enabled_readback`,
@@ -74,20 +75,56 @@ all; in mode B they are.
 
 ### 3.1 Mode C is the trap
 
-Right after attach, C looks perfect — the marker is there, the hit test is right, the
-acceptance suite passes. Ten seconds of real use later, only the self-updating clock is left:
+The first time this was measured, C looked perfect right after attach — marker present, hit test
+right, acceptance suite green — and ten seconds of real use later only the self-updating clock was
+left. The capture from that run is kept in `docs/images/` because `scripts/test.ps1` clears
+`artifacts/screenshots` before every pass, and the current build no longer produces that sequence:
 
-![Mode C after real input](../artifacts/screenshots/gpu-mode-C-after-input.png)
+![Mode C after real input, original symptom](images/mode-c-after-input.png)
 
-The same mode at 3 s, for comparison:
+With the OpenGL widget in the UI, the very first screenshot after attach is *usually* already
+empty — not even the clock survives, because the whole workspace is a single own-DC surface that
+the page layer discards as a unit:
 
-![Mode C right after attach](../artifacts/screenshots/gpu-mode-C.png)
+![Mode C after attach: no surface at all](../artifacts/screenshots/gpu-mode-C.png)
 
-So GPU *compositing* without DirectComposition does not cover the child with a solid surface;
-it loses the child's pixels wherever the child has not painted since the last presentation.
-Widgets that repaint themselves (the clock) survive, everything else is wiped. That is exactly
-the symptom originally reported by the user — "only the timer widget remains visible" — and it
-is the reason C is documented as unsupported rather than as a faster default.
+`scripts/presentation-check.ps1 -Mode C` then refuses to measure further and reports
+`scenario: baseline, verdict: wiped`, with a surface coverage of 0.00 % against 3.0 % in mode B.
+That is the common case; the report file keeps the run that went further (§ below), the
+baseline-wiped variant is the one the earlier rounds recorded.
+
+GPU *compositing* without DirectComposition therefore does not cover the child with a solid
+surface; it loses the child's pixels wherever the child has not painted since the last
+presentation. Widgets that repaint themselves (the clock) survive a palette that is otherwise
+wiped — exactly the symptom originally reported by the user, "only the timer widget remains
+visible" — which is why C is documented as unsupported rather than as a faster default.
+
+One correction belongs here, because a control that fails for the wrong reason is worse than no
+control. C's outcome is a **race**, not a law: six recorded runs in one session gave `covered`
+five times and `visible` once, and the successful run held a full surface through the 30 s soak
+(`artifacts/test-report/gpu-mode-c-repeat.json`; `covered` 3/3 when C ran alone, mixed when it ran
+third in an A,B,C,D sequence). Mode D was `covered` in every run, soak included. So D is the
+deterministic negative control, and C is an illustration: "keep GPU compositing" *can* cost the
+child its pixels, not "always does".
+
+The healthy case also shows what C looks like when it starts with a surface, because the lifecycle
+check could run against it (`artifacts/test-report/presentation-C.json`: baseline coverage
+3.04 %, marker present):
+
+| Transition | Verdict | Coverage after |
+| --- | --- | --- |
+| restore from minimized | `wiped` | 0.00 %, marker 0 |
+| uncovered after another app was maximized | `clean` | 3.05 %, marker 0.42 % |
+| another tab, then back | `wiped` | 0.00 %, marker 0 |
+| shrink to 900×700 and back | `wiped` | 0.00 %, marker 0 |
+
+So C is not "never presents" either. It presents until something rebuilds the surface, and the one
+transition that was driven by a real click cut through the whole shell — occluded by a maximized
+console, clicked back, then explicitly raised — was the only one where the surface reappeared.
+No mechanism is claimed for that difference; what it does show is that forcing a full repaint
+after a transition is exactly what a GPU-composited child needs, which is a second, independent
+argument for the expose path in the shell (`docs/architecture.md` §5.1) and a cheap place to
+observe it.
 
 It also explains why the earlier conclusion "the GPU presenter covers the child, therefore
 `disable-gpu`" looked right: the test was a screenshot taken shortly after attach, which is
@@ -98,11 +135,15 @@ precisely when this failure has not happened yet. The lesson is recorded in
 
 DirectComposition covers the child completely: workspace black, marker count zero, hit test
 still reporting the Qt window (z-order is right; the composition layer is above ordinary
-z-order). This part of the old conclusion was correct.
+z-order). This part of the old conclusion was correct, and it reproduced in every run of this
+session.
 
 ### 3.3 Mode B is stable
 
-After 30 s of uptime the full Qt UI is still on screen, not just the clock:
+`scripts/gpu-matrix.ps1` now takes a second capture after a soak (`-SoakSeconds`, 30 s by
+default; `0` disables it), because a first frame only proves a first frame. After 30 s of uptime
+the full Qt UI is still on screen, not just the clock — and the soak statistics are identical to
+the 3 s ones, marker included:
 
 ![Mode B after a 30 s soak](../artifacts/screenshots/gpu-mode-B-soak.png)
 
@@ -115,7 +156,9 @@ rather than a curiosity.
 * **DirectComposition must stay off.** It is the one path that unconditionally wins against a
   child HWND, because the DWM composites its layer above ordinary z-order.
 * **GPU compositing must stay off as well, for a different reason.** It does not cover the
-  child, it drops its pixels over time. Mode C passes a screenshot test and fails a user.
+  child, it drops its pixels — and, with an own-DC surface, it usually never presents them at
+  all. Mode C passes a screenshot test and fails a user; worse, it is a race, so it can also pass
+  for a whole soak and say nothing.
 * **The GPU process does not have to be off.** `--disable-gpu-compositing` gives software page
   compositing while keeping hardware rasterisation, WebGL/WebGPU and hardware video decode.
   That is the useful middle ground: the shell's DOM is still composited on the CPU, but the

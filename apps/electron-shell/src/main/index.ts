@@ -94,6 +94,15 @@ app.whenReady().then(async () => {
   runtime.attachRenderer(window);
   registerIpc(runtime);
 
+  // Presentation recovery. While the shell is minimized or covered, Windows throws
+  // away the child's pixels; when it comes back Qt still believes its backing store
+  // is valid, so nothing repaints and the workspace shows a clock on black. These
+  // are the transitions that actually restore a surface -- `resize` is handled by
+  // the renderer's bounds report, which already forces a repaint.
+  window.on('restore', () => runtime?.notifyExposed('restore'));
+  window.on('show', () => runtime?.notifyExposed('show'));
+  window.on('focus', () => runtime?.notifyExposed('focus'));
+
   runtime.log('info', 'electron', `addon   ${paths.addon}`);
   runtime.log('info', 'electron', `qt exe  ${paths.qtExecutable}`);
   runtime.log('info', 'electron', `electron ${process.versions.electron} · chrome ${process.versions.chrome}`);

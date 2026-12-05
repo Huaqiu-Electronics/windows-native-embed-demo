@@ -18,6 +18,7 @@ import {
   LogEntry,
   LogLevel,
   LogSource,
+  QtGlInfo,
   RendererCommand,
   TabId,
   WorkspaceBounds,
@@ -150,6 +151,7 @@ export class DemoRuntime {
               ...this.#gpu,
               featureStatus: { ...(app.getGPUFeatureStatus() as unknown as Record<string, string>) },
             },
+      qtGl: this.#qtGl,
       log: this.#log.slice(-120),
       error: this.#error,
     };
@@ -385,6 +387,52 @@ export class DemoRuntime {
     return this.snapshot();
   }
 
+  /**
+   * The shell's surface was exposed again: restored from minimized, uncovered by
+   * another window, or brought back to the foreground. Windows discarded the
+   * child's pixels while it was hidden, and nothing tells Qt to repaint -- this
+   * is the "dirty areas" bug that used to be worked around by hiding and showing
+   * the workspace by hand.
+   *
+   * Coalesced, because activation produces a burst of focus/show/restore events.
+   */
+  notifyExposed(reason: string): void {
+    if (!this.machine.isAttached() || !this.windows.hostVisible) {
+      return;
+    }
+    this.#exposeReasons.add(reason);
+    if (this.#exposeTimer !== null) {
+      return;
+    }
+    this.#exposeTimer = setTimeout(() => {
+      this.#exposeTimer = null;
+      const reasons = [...this.#exposeReasons].join('+');
+      this.#exposeReasons.clear();
+      if (!this.machine.isAttached() || !this.windows.hostVisible) {
+        return;
+      }
+      try {
+        // Z-order first: Chromium may have re-created its content window while we
+        // were in the background, and a repaint into a covered child helps nobody.
+        const raised = this.windows.raiseHost();
+        const hit = this.windows.hitTestHost();
+        const sent = this.qt.send({ type: 'expose', reason: reasons });
+        this.log(
+          sent ? 'info' : 'warn',
+          'native',
+          `expose ${reasons}: repaint requested, host ${raised.raised ? 'raised' : 'already on top'}, ` +
+            `hit ${hit.className}`
+        );
+      } catch (error) {
+        this.log('warn', 'native', `expose ${reasons} failed: ${String(error)}`);
+      }
+    }, 120);
+    this.#exposeTimer.unref?.();
+  }
+
+  #exposeTimer: NodeJS.Timeout | null = null;
+  #exposeReasons = new Set<string>();
+
   async focus(): Promise<DemoSnapshot> {
     if (!this.machine.isAttached()) {
       this.log('warn', 'electron', 'focus ignored: Qt is not attached');
@@ -408,11 +456,45 @@ export class DemoRuntime {
       this.qt.send({ type: 'ping' });
       const pong = await this.#waitFor('pong', 4000);
       this.log('info', 'qt', `pong pid=${String(pong.pid ?? '?')}`);
+      this.#recordQtGl(pong.gl);
     } catch (error) {
       this.#fail('ping', error);
     }
     return this.snapshot();
   }
+
+  /**
+   * `pong` carries the Qt window's GL state as "vendor|renderer|version|frames|error".
+   * Kept on the snapshot so a check can sample it without another round trip, and
+   * logged once so the terminal shows which GL implementation the Qt side got.
+   */
+  #recordQtGl(raw: unknown): void {
+    if (typeof raw !== 'string') {
+      return;
+    }
+    const [vendor = '', renderer = '', version = '', frames = '0', error = ''] = raw.split('|');
+    const parsed = Number(frames);
+    const previous = this.#qtGl;
+    this.#qtGl = {
+      vendor,
+      renderer,
+      version,
+      frames: Number.isFinite(parsed) ? parsed : 0,
+      error,
+      sampledAt: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+    };
+    if (previous === null || previous.renderer !== renderer) {
+      this.log(
+        error ? 'warn' : 'info',
+        'qt',
+        error
+          ? `gl surface error: ${error}`
+          : `gl surface: ${vendor} / ${renderer} / ${version}`
+      );
+    }
+  }
+
+  #qtGl: QtGlInfo | null = null;
 
   async terminate(): Promise<DemoSnapshot> {
     if (!this.qt.isRunning()) {

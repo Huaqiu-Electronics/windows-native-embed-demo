@@ -37,9 +37,14 @@ class NativeEmbedding {
   // keystrokes as composing text that is never committed. Give it one of its own.
   void ensureImeContext();
 
+  // Marks the whole tree dirty and flushes it, twice with a short delay. Used after
+  // attach, after a resize, and when the host reports that its surface was exposed
+  // again (restore from minimized, uncover) -- Windows discards the child's pixels
+  // in those transitions and Qt would not repaint on its own.
+  void forceFullRepaint();
+
  private:
   bool applyChildStyle(QString* error);
-  void forceFullRepaint();
   void rejectStandalone();
   void watchHostVisibility();
 

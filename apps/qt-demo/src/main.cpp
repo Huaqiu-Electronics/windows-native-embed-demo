@@ -188,10 +188,21 @@ int main(int argc, char* argv[]) {
           return;
         }
 
+        if (type == QLatin1String("expose")) {
+          // Fire-and-forget: the shell tells us the surface is visible again and Qt
+          // repaints everything. No reply, no state change.
+          const QString reason = command.value(QStringLiteral("reason")).toString();
+          window.handleExposed(reason.isEmpty() ? QStringLiteral("host") : reason);
+          return;
+        }
+
         if (type == QLatin1String("ping")) {
           QJsonObject extra;
           extra.insert(QStringLiteral("pid"),
                        static_cast<double>(QCoreApplication::applicationPid()));
+          // Liveness and the live GL state travel together: one round trip proves
+          // the process answers *and* tells the shell what its GL surface is doing.
+          extra.insert(QStringLiteral("gl"), window.glSummary());
           sendState(QStringLiteral("pong"), extra);
           return;
         }

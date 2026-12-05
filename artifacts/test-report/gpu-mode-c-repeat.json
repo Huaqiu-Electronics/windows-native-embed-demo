@@ -1,0 +1,102 @@
+{
+  "generatedAt": "2026-12-06T01:45:45.3778544+08:00",
+  "question": "mode C (DirectComposition kept, GPU page compositing kept, GPU process kept) as a negative control: is its outcome reproducible?",
+  "answer": "no - it is a race; mode D is the deterministic control",
+  "samples": [
+    {
+      "run": "isolated-c-1",
+      "command": "gpu-matrix.ps1 -Modes C -SoakSeconds 0 -BasePort 9422",
+      "mode": "C",
+      "startedAt": "2026-12-06T01:39:28.3017763+08:00",
+      "firstFrame": {
+        "verdict": "covered",
+        "markerFraction": 0.0,
+        "darkFraction": 0.993,
+        "meanLuma": 13.1
+      },
+      "soak": null,
+      "screenshot": "artifacts/screenshots/gpu-mode-C.png"
+    },
+    {
+      "run": "isolated-c-2",
+      "command": "gpu-matrix.ps1 -Modes C -SoakSeconds 0 -BasePort 9423",
+      "mode": "C",
+      "startedAt": "2026-12-06T01:39:38.4508272+08:00",
+      "firstFrame": {
+        "verdict": "covered",
+        "markerFraction": 0.0,
+        "darkFraction": 0.993,
+        "meanLuma": 13.1
+      },
+      "soak": null,
+      "screenshot": "artifacts/screenshots/gpu-mode-C.png"
+    },
+    {
+      "run": "isolated-c-3",
+      "command": "gpu-matrix.ps1 -Modes C -SoakSeconds 0 -BasePort 9424",
+      "mode": "C",
+      "startedAt": "2026-12-06T01:39:48.6486771+08:00",
+      "firstFrame": {
+        "verdict": "covered",
+        "markerFraction": 0.0,
+        "darkFraction": 0.993,
+        "meanLuma": 13.1
+      },
+      "soak": null,
+      "screenshot": "artifacts/screenshots/gpu-mode-C.png"
+    },
+    {
+      "run": "sequence-1",
+      "command": "gpu-matrix.ps1 -Modes A,B,C,D -SoakSeconds 0 -BasePort 9491",
+      "mode": "C",
+      "startedAt": "2026-12-06T01:40:54.5014763+08:00",
+      "firstFrame": {
+        "verdict": "covered",
+        "markerFraction": 0.0,
+        "darkFraction": 0.993,
+        "meanLuma": 13.1
+      },
+      "soak": null,
+      "screenshot": "artifacts/screenshots/gpu-mode-C.png"
+    },
+    {
+      "run": "sequence-2",
+      "command": "gpu-matrix.ps1 -Modes A,B,C,D -SoakSeconds 0 -BasePort 9541",
+      "mode": "C",
+      "startedAt": "2026-12-06T01:41:31.4791779+08:00",
+      "firstFrame": {
+        "verdict": "visible",
+        "markerFraction": 0.0042,
+        "darkFraction": 0.909,
+        "meanLuma": 29.4
+      },
+      "soak": null,
+      "screenshot": "artifacts/screenshots/gpu-mode-C.png"
+    },
+    {
+      "run": "sequence-3-soak",
+      "command": "gpu-matrix.ps1 -Modes A,B,C,D -BasePort 9461 (the committed matrix run, 30 s soak)",
+      "mode": "C",
+      "startedAt": "2026-12-06T01:43:32.2982305+08:00",
+      "firstFrame": {
+        "verdict": "covered",
+        "markerFraction": 0.0,
+        "darkFraction": 0.993,
+        "meanLuma": 13.1
+      },
+      "soak": {
+        "seconds": 30,
+        "verdict": "covered",
+        "markerFraction": 0.0,
+        "darkFraction": 0.993,
+        "meanLuma": 13.1
+      },
+      "screenshot": "artifacts/screenshots/gpu-mode-C-soak.png"
+    }
+  ],
+  "tally": {
+    "covered": 5,
+    "visible": 1
+  },
+  "note": "A seventh run (gpu-matrix A,B,C,D with 30 s soak, report later overwritten) also reported visible, with statistics identical to the visible samples here. Mode D produced covered in every run of the same session, including after a 30 s soak."
+}

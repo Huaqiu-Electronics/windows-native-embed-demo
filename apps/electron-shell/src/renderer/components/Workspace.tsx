@@ -4,6 +4,7 @@ import type { DemoSnapshot } from '../../shared/types';
 
 import { DemoToolbar, ToolbarAction } from './DemoToolbar';
 import { NativeView } from './NativeView';
+import { WebGlBadge } from './WebGlBadge';
 
 interface WorkspaceProps {
   snapshot: DemoSnapshot;
@@ -83,10 +84,13 @@ export function Workspace({
       */}
       {snapshot.attached && snapshot.hostVisible ? (
         <div className="workspace__tag">
-          native host {snapshot.hostHwnd} · qt child {snapshot.qtHwnd}
-          {snapshot.childClientSize
-            ? ` · ${snapshot.childClientSize.width}×${snapshot.childClientSize.height}px`
-            : ''}
+          <span className="workspace__tagText">
+            native host {snapshot.hostHwnd} · qt child {snapshot.qtHwnd}
+            {snapshot.childClientSize
+              ? ` · ${snapshot.childClientSize.width}×${snapshot.childClientSize.height}px`
+              : ''}
+          </span>
+          <WebGlBadge />
         </div>
       ) : null}
 

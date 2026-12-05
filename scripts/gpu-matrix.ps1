@@ -21,12 +21,18 @@
 .PARAMETER BasePort
     First DevTools port; each mode uses BasePort + index.
 
+.PARAMETER SoakSeconds
+    How long to wait before the second capture of each mode (default 30, 0 disables).
+    The first capture answers "did the first frame arrive", the soak answers "does it
+    stay".
+
 .EXAMPLE
     pnpm gpu-matrix
 #>
 param(
     [string]$Modes = 'A,B,C,D',
     [int]$BasePort = 9411,
+    [int]$SoakSeconds = 30,
     [switch]$NoBuild,
     [string]$QtDir = ''
 )
@@ -181,6 +187,28 @@ foreach ($mode in $modes_list) {
             }
         } else {
             throw 'snapshot carried no window HWND'
+        }
+
+        # A screenshot right after attach only proves the first frame. Mode C used to
+        # look perfect here and lose the child minutes later, so every profile is
+        # re-measured after a soak: a surface that survives 30 s of uptime is a
+        # different claim from one that survives 3 s.
+        if ($SoakSeconds -gt 0) {
+            Write-Host "    soaking ${SoakSeconds}s before the second capture"
+            Start-Sleep -Seconds $SoakSeconds
+            $soakShot = Join-Path $screenshots "gpu-mode-$mode-soak.png"
+            & pwsh -NoProfile -File (Join-Path $root 'scripts\capture-window.ps1') `
+                -Hwnd $probe.snapshot.windowHwnd -Out $soakShot -Foreground | Out-Null
+            $record.soak = [ordered]@{
+                seconds = $SoakSeconds
+                screenshot = "artifacts/screenshots/gpu-mode-$mode-soak.png"
+                pixels = $null
+            }
+            if ($probe.snapshot.workspace) {
+                $soakDpr = [double]$probe.snapshot.devicePixelRatio
+                if ($soakDpr -le 0) { $soakDpr = 1.0 }
+                $record.soak.pixels = Get-WorkspaceStats -ImagePath $soakShot -Rect $probe.snapshot.workspace -Dpr $soakDpr
+            }
         }
 
         # Graceful shutdown: closing the shell via its own API terminates Qt the same

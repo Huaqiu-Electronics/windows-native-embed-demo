@@ -146,6 +146,7 @@ return {
     dpi: snapshot.dpi,
     compositor: snapshot.compositor,
     gpu: snapshot.gpu,
+    qtGl: snapshot.qtGl ?? null,
     log: snapshot.log.slice(-14).map((entry) => entry.message),
   },
   probe: {

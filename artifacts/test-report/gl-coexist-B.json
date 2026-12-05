@@ -1,0 +1,144 @@
+{
+  "generatedAt": "2026-12-06T01:33:26.7467794+08:00",
+  "mode": "B",
+  "qtGl": {
+    "vendor": "Intel",
+    "renderer": "Intel(R) Iris(R) Xe Graphics",
+    "version": "4.6.0 - Build 32.0.101.7088",
+    "frames": 303,
+    "error": "",
+    "sampledAt": "01:32:53"
+  },
+  "domGl": {
+    "frames": 738,
+    "vendor": "Google Inc. (Intel)",
+    "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+    "error": null,
+    "contextLost": false
+  },
+  "passed": 5,
+  "total": 5,
+  "scenarios": [
+    {
+      "scenario": "attach",
+      "pass": true,
+      "qtDelta": 84,
+      "domDelta": 221,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 303,
+        "error": "",
+        "sampledAt": "01:32:53"
+      },
+      "dom": {
+        "frames": 738,
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-B-after-attach.png"
+    },
+    {
+      "scenario": "minimize",
+      "pass": true,
+      "qtDelta": 86,
+      "domDelta": 224,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 662,
+        "error": "",
+        "sampledAt": "01:33:00"
+      },
+      "dom": {
+        "frames": 1559,
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-B-after-minimize.png"
+    },
+    {
+      "scenario": "occlusion",
+      "pass": true,
+      "qtDelta": 88,
+      "domDelta": 221,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 1321,
+        "error": "",
+        "sampledAt": "01:33:10"
+      },
+      "dom": {
+        "frames": 3273,
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-B-after-occlusion.png"
+    },
+    {
+      "scenario": "tab",
+      "pass": true,
+      "qtDelta": 84,
+      "domDelta": 222,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 1683,
+        "error": "",
+        "sampledAt": "01:33:17"
+      },
+      "dom": {
+        "frames": 4083,
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-B-after-tab.png"
+    },
+    {
+      "scenario": "resize",
+      "pass": true,
+      "qtDelta": 84,
+      "domDelta": 223,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 2066,
+        "error": "",
+        "sampledAt": "01:33:23"
+      },
+      "dom": {
+        "frames": 5067,
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-B-after-resize.png"
+    }
+  ]
+}

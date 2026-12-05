@@ -61,7 +61,9 @@ native addon are usable.
 | `pnpm test` | build (unless `-NoBuild`), run `--demo-autotest`, check for orphaned Qt processes, run the real-input check, print the report |
 | `pnpm input-check` | drive a real mouse click and real keystrokes into the embedded Qt widgets and verify the counter and text field changed |
 | `pnpm dpi` | run the shell at 100/125/150/200 % device scale and verify native/CSS geometry matches |
-| `pnpm gpu-matrix` | run the four compositor profiles and measure visibility, GPU features, WebGL and raster timings |
+| `pnpm gpu-matrix` | run the four compositor profiles and measure visibility, GPU features, WebGL and raster timings — twice per profile, the second time after a 30 s soak (`-SoakSeconds`) |
+| `pnpm presentation-check` | minimize / occlude / switch tabs / resize the shell and judge the workspace pixels after each transition (`-Mode A\|B`) |
+| `pnpm gl-coexist` | sample the Qt GL and DOM WebGL frame counters across the same transitions, proving both keep animating (`-Mode A\|B`) |
 | `pnpm package` | lay out a redistributable Qt runtime, then build `artifacts/packaged/win-unpacked` |
 | `pnpm package -- -SmokeTest` | additionally start the *packaged* exe, attach Qt, screenshot it (AC-20) |
 | `pnpm clean` | remove build output, dist bundles, artifacts |
@@ -110,22 +112,35 @@ app.commandLine.appendSwitch('disable-gpu-compositing');   // NOT disable-gpu
   `WS_EX_LAYERED` child window, and the DWM draws that layer above every sibling HWND
   regardless of z-order, so the workspace goes black.
 * **GPU page compositing** is a subtler killer: it does not cover the child, it *loses the
-  child's pixels* over time. Right after attach everything looks correct; after a few seconds of
-  real use only the self-updating clock is left. Widgets that repaint themselves survive, the
-  rest is wiped — which is exactly the "only the timer remains" symptom.
+  child's pixels* over time. The first time it was measured, everything looked correct right
+  after attach and after a few seconds of real use only the self-updating clock was left —
+  exactly the "only the timer remains" symptom. With the OpenGL widget in the window it usually
+  presents nothing at all, from the first frame — but it is a race, not a law: 5 of 6 runs came
+  out empty, one stayed whole through a 30 s soak (`artifacts/test-report/gpu-mode-c-repeat.json`).
+  That is why it is not a supported profile even when it happens to look right.
 * **The GPU process is fine.** `--disable-gpu-compositing` keeps hardware rasterisation,
   WebGL/WebGPU and hardware video decode; the DOM is composited on the CPU. Measured:
   `docs/gpu-experiment.md`.
 
 `DEMO_COMPOSITOR_MODE` selects the profile: `B` (default, as above), `A`
 (`disable-gpu` as well — fully software, the fallback if a driver misbehaves), `C`
-(DirectComposition off only — broken, kept for the experiment), `D` (Chromium defaults —
-black workspace). `pnpm gpu-matrix` re-measures all four after an Electron upgrade instead of
-trusting this paragraph.
+(DirectComposition off only — broken and non-deterministic, kept for the experiment), `D`
+(Chromium defaults — black workspace, and the only deterministic failure of the four).
+`pnpm gpu-matrix` re-measures all four after an Electron upgrade instead of trusting this
+paragraph; it captures each profile twice, the second time after a 30 s soak, so "the first
+frame arrived" and "it stayed" are separate claims. Mode C is the reason that second capture
+exists.
 
 Consequences worth knowing: `webContents.capturePage()` cannot see the native window (all
-screenshots here are real Win32 screen captures of the window rectangle), and a screenshot
-taken a few seconds after attach is the only kind that proves anything about mode C.
+screenshots here are real Win32 screen captures of the window rectangle), and a single
+screenshot cannot characterise mode C at all — it is a race, so only repeated runs plus a soak
+say anything.
+
+What this profile still allows is the interesting part: **both sides may use the GPU**. The Qt
+window owns a live `QOpenGLWidget` and the same tab runs a WebGL canvas in the DOM; hardware
+WebGL, GPU rasterisation and video decode all stay on (§4.1 of the architecture notes).
+`pnpm gl-coexist` measures it: both frame counters keep climbing across every window
+transition.
 
 **2. The host must be kept above Chromium's web-content window.** The host HWND and
 `Chrome_RenderWidgetHostHWND` are siblings, and Chromium re-creates its content window on
@@ -136,7 +151,7 @@ every create/resize/show/focus and runs a 500 ms guard while the workspace is vi
 (`raiseHost()`), and `ipc.ts` logs a hit-test of the workspace centre after attach:
 
 ```
-workspace hit-test -> Qt683QWindowIcon      # clicks will land on Qt
+workspace hit-test -> Qt683QWindowOwnDCIcon  # clicks will land on Qt
 workspace hit-test -> Chrome_RenderWidgetHostHWND   # warn: covered, guard lost a race
 ```
 

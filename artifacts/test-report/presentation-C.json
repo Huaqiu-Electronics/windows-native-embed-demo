@@ -1,0 +1,102 @@
+{
+  "generatedAt": "2026-12-06T01:49:09.9944194+08:00",
+  "mode": "C",
+  "baseline": "artifacts/screenshots/lifecycle-C-before.png",
+  "scenarios": [
+    {
+      "scenario": "minimize",
+      "verdict": "wiped",
+      "lostArea": 1.0,
+      "diff": {
+        "samples": 53176,
+        "changedFraction": 0.0847,
+        "markerFraction": 0.0,
+        "darkFraction": 0.9927,
+        "blackFraction": 0.0,
+        "contentFraction": 0.0
+      },
+      "state": {
+        "state": "ATTACHED",
+        "attached": true,
+        "hostVisible": true,
+        "expose": [
+          "expose restore+focus: repaint requested, host raised, hit Qt683QWindowOwnDCIcon"
+        ]
+      },
+      "foreground": "0x140DF8",
+      "screenshot": "artifacts/screenshots/lifecycle-C-after-minimize.png"
+    },
+    {
+      "scenario": "occlusion",
+      "verdict": "clean",
+      "lostArea": -0.0033,
+      "diff": {
+        "samples": 53176,
+        "changedFraction": 0.0193,
+        "markerFraction": 0.0042,
+        "darkFraction": 0.9086,
+        "blackFraction": 0.0,
+        "contentFraction": 0.0305
+      },
+      "state": {
+        "state": "ATTACHED",
+        "attached": true,
+        "hostVisible": true,
+        "expose": [
+          "expose restore+focus: repaint requested, host raised, hit Qt683QWindowOwnDCIcon",
+          "expose focus: repaint requested, host raised, hit Qt683QWindowOwnDCIcon"
+        ]
+      },
+      "foreground": "0x140DF8",
+      "screenshot": "artifacts/screenshots/lifecycle-C-after-occlusion.png"
+    },
+    {
+      "scenario": "tab",
+      "verdict": "wiped",
+      "lostArea": 1.0,
+      "diff": {
+        "samples": 53176,
+        "changedFraction": 0.0847,
+        "markerFraction": 0.0,
+        "darkFraction": 0.9927,
+        "blackFraction": 0.0,
+        "contentFraction": 0.0
+      },
+      "state": {
+        "state": "ATTACHED",
+        "attached": true,
+        "hostVisible": true,
+        "expose": [
+          "expose restore+focus: repaint requested, host raised, hit Qt683QWindowOwnDCIcon",
+          "expose focus: repaint requested, host raised, hit Qt683QWindowOwnDCIcon"
+        ]
+      },
+      "foreground": "0x140DF8",
+      "screenshot": "artifacts/screenshots/lifecycle-C-after-tab.png"
+    },
+    {
+      "scenario": "resize",
+      "verdict": "wiped",
+      "lostArea": 1.0,
+      "diff": {
+        "samples": 53176,
+        "changedFraction": 0.0847,
+        "markerFraction": 0.0,
+        "darkFraction": 0.9927,
+        "blackFraction": 0.0,
+        "contentFraction": 0.0
+      },
+      "state": {
+        "state": "ATTACHED",
+        "attached": true,
+        "hostVisible": true,
+        "expose": [
+          "expose restore+focus: repaint requested, host raised, hit Qt683QWindowOwnDCIcon",
+          "expose focus: repaint requested, host raised, hit Qt683QWindowOwnDCIcon"
+        ]
+      },
+      "foreground": "0x140DF8",
+      "screenshot": "artifacts/screenshots/lifecycle-C-after-resize.png"
+    }
+  ]
+}

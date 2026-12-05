@@ -1,0 +1,144 @@
+{
+  "generatedAt": "2026-12-06T01:32:44.9093638+08:00",
+  "mode": "A",
+  "qtGl": {
+    "vendor": "Intel",
+    "renderer": "Intel(R) Iris(R) Xe Graphics",
+    "version": "4.6.0 - Build 32.0.101.7088",
+    "frames": 306,
+    "error": "",
+    "sampledAt": "01:32:11"
+  },
+  "domGl": {
+    "frames": 754,
+    "vendor": "Google Inc. (Google)",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+    "error": null,
+    "contextLost": false
+  },
+  "passed": 5,
+  "total": 5,
+  "scenarios": [
+    {
+      "scenario": "attach",
+      "pass": true,
+      "qtDelta": 87,
+      "domDelta": 228,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 306,
+        "error": "",
+        "sampledAt": "01:32:11"
+      },
+      "dom": {
+        "frames": 754,
+        "vendor": "Google Inc. (Google)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-A-after-attach.png"
+    },
+    {
+      "scenario": "minimize",
+      "pass": true,
+      "qtDelta": 86,
+      "domDelta": 226,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 666,
+        "error": "",
+        "sampledAt": "01:32:18"
+      },
+      "dom": {
+        "frames": 1575,
+        "vendor": "Google Inc. (Google)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-A-after-minimize.png"
+    },
+    {
+      "scenario": "occlusion",
+      "pass": true,
+      "qtDelta": 88,
+      "domDelta": 222,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 1322,
+        "error": "",
+        "sampledAt": "01:32:28"
+      },
+      "dom": {
+        "frames": 3282,
+        "vendor": "Google Inc. (Google)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-A-after-occlusion.png"
+    },
+    {
+      "scenario": "tab",
+      "pass": true,
+      "qtDelta": 85,
+      "domDelta": 224,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 1691,
+        "error": "",
+        "sampledAt": "01:32:35"
+      },
+      "dom": {
+        "frames": 4109,
+        "vendor": "Google Inc. (Google)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-A-after-tab.png"
+    },
+    {
+      "scenario": "resize",
+      "pass": true,
+      "qtDelta": 85,
+      "domDelta": 224,
+      "state": "ATTACHED",
+      "qt": {
+        "vendor": "Intel",
+        "renderer": "Intel(R) Iris(R) Xe Graphics",
+        "version": "4.6.0 - Build 32.0.101.7088",
+        "frames": 2082,
+        "error": "",
+        "sampledAt": "01:32:41"
+      },
+      "dom": {
+        "frames": 5115,
+        "vendor": "Google Inc. (Google)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+        "error": null,
+        "contextLost": false
+      },
+      "screenshot": "artifacts/screenshots/gl-A-after-resize.png"
+    }
+  ]
+}

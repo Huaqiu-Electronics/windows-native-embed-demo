@@ -13,7 +13,7 @@ Chromium/Windows behaviours the design had to work *with* rather than fight.
 │      │                     ├── Chrome_RenderWidgetHostHWND   (web content)    │
 │      │                     └── Win32HostDemo.NativeHostWindow (our host)      │
 │      │                                  │                                    │
-│      │                                  └── Qt683QWindowIcon   ◄── SetParent │
+│      │                                  └── Qt683QWindowOwnDCIcon ◄─ SetParent │
 │      │                                                                        │
 │  Node-API addon (win32_host.node)  ── creates/owns the host HWND              │
 │  DemoRuntime                      ── state machine, IPC, bounds, visibility   │
@@ -124,6 +124,34 @@ reports `disabled_software` even in a GPU session.
 This also means screenshots must be real Win32 screen captures: `capturePage()` sees only
 Chromium's layers, and the embedded window is not one of them.
 
+### 4.1 Two GPU consumers in one tab
+
+Nothing in profile B forbids the *content* on either side from using the GPU — it only removes
+Chromium's page compositor and DirectComposition. That distinction is worth a live pair, because
+"Qt embedded with GPU" is usually reported as "GL does not work":
+
+* the Qt window owns a `QOpenGLWidget` (a triangle, 60 Hz, `GlPreview`). It reports
+  `GL_VENDOR` / `GL_RENDERER` / `GL_VERSION` and a frame counter over the control channel, inside
+  every `pong` (`gl = "vendor|renderer|version|frames|error"`), which the shell stores on the
+  snapshot as `qtGl`.
+* the Electron tab owns a WebGL canvas in the tag strip (`WebGlBadge`), animating the same kind
+  of triangle and keeping its counters in `window.__domGl` so a tab switch does not reset them.
+
+Both are on screen at the same time: the strip lives *above* the workspace rectangle, which is the
+only DOM region the native child cannot cover (§6). `scripts/gl-coexist.ps1` samples both counters
+before and after each transition; a frozen side shows up as `+0 frames`.
+
+`QOpenGLWidget`, not `QOpenGLWindow`: it renders into an FBO and lets Qt's raster path composite
+the result, so the pixels travel through the same backing store that survives `SetParent`. One
+observable side effect is that Qt switches its top-level window to an *own-DC* window
+(`Qt683QWindowOwnDCIcon` instead of `Qt683QWindowIcon`), so the hit-test log legitimately shows a
+different class name once a GL widget exists. Hit tests and focus code must therefore compare
+window *handles*, not class names.
+
+The placement of the GL strip inside the Qt page is not cosmetic either: it goes below the text
+input card, because putting 170 px above it pushed that field out of the visible area of the
+embedded window and broke the real-input check (§7).
+
 ## 5. Repaint recovery (why an embedded Qt app repaints itself)
 
 Reparenting and resizing recreate the native surface underneath the app. Qt keeps its backing
@@ -145,7 +173,72 @@ The Qt page also lives inside a `QScrollArea`: an embedded workspace is often sh
 page's natural height, and squashing widgets into a few pixels (what a `SetNoConstraint` layout
 does) is not an acceptable answer.
 
-## 6. Z-order: who is actually on top, and who gets the click
+### 5.1 Recovery after minimize, occlusion and deactivation
+
+A repaint sweep triggered by *our own* code cannot help with a transition that happens entirely
+inside Windows: minimizing the shell, letting another application cover it, or simply
+deactivating it. The child's backing store is intact and Qt considers itself fully painted, so
+nothing repaints — and by the time the window is exposed again, the pixels are gone. This is the
+same "only the clock survives" symptom as profile C, with a different trigger.
+
+Windows does tell us the surface is back, but only the *top-level* owner receives those
+messages. So the shell converts them into an explicit protocol event:
+
+```
+window 'restore' | 'show' | 'focus'
+        │  (debounced 120 ms, reasons coalesced)
+        ▼
+raiseHost() + hitTestHost()          ← z-order first: a repaint into a covered child is wasted
+        ▼
+qt.send({ type: 'expose', reason })  ← fire-and-forget, no reply
+        ▼
+MainWindow::handleExposed(reason)
+        ├── NativeEmbedding::forceFullRepaint()          (0/50/250/600/1200 ms sweep)
+        └── +120 ms: repaintAll() + forceFullRepaint()   (after DWM restored the surface)
+```
+
+Two details matter. The z-order raise has to happen *before* the repaint, because Chromium may
+have rebuilt its content window while the shell was in the background (§6). And the debounce has
+to exist: activation arrives as a burst of `restore`+`show`+`focus`, and three full repaints in
+50 ms are pure flicker.
+
+`'resize'` is deliberately not bound to this path — the renderer's bounds update already goes
+through `resizeEvent`, and doing both would double the work.
+
+The regression matrix (`scripts/presentation-check.ps1`, mode A and B × minimize / occlusion /
+tab / resize) judges this from pixels, not from a hit test: after each transition it captures the
+real window and compares content *coverage* against the baseline (see §5.2).
+
+### 5.2 Judging the result from pixels
+
+A hit test answers "who would receive this click", a paint log answers "Qt ran its paint code".
+Neither answers "is the workspace correct on screen", and the failure this section is about is
+purely visual. The check therefore captures the real window (`capture-window.ps1`, a Win32
+screen grab — `capturePage()` cannot see a native child) and measures three things inside the
+workspace rectangle:
+
+| Signal | What it means |
+| --- | --- |
+| `markerFraction` | share of the magenta `QT_DEMO_PAINT_MARKER` square. `0` means the Qt surface is not drawn at all. |
+| `contentFraction` | share of pixels above luminance 140: text, card borders, the clock, the GL highlight. This is the surface's *coverage*. |
+| `changedFraction` | share of pixels that differ from the baseline at all. Informational only. |
+
+The verdict is `wiped` when the marker is gone, `dirty` when coverage drops below 75 % of the
+baseline, otherwise `clean`. Coverage — not equality — is the criterion, because the workspace
+now contains a live OpenGL triangle: a correct-but-animating surface differs from its baseline
+by 0.6–2.0 % of pixels while its coverage stays at 3.0 % and its ratio at ~100 %. An earlier
+"changed ≤ 2 %" rule declared every animated frame dirty, and a "black area" rule missed surfaces
+that show the page background instead of pure black.
+
+Two guards keep the measurement honest:
+
+* the baseline itself is measured first, and a baseline without Qt pixels is reported as a
+  result (`scenario: baseline, verdict: wiped`) instead of being compared against — that is both
+  the mode C catastrophe and the "a leftover window was covering the shell" accident;
+* the mask is the workspace rectangle from the snapshot, scaled by the renderer's
+  `devicePixelRatio`, so the taskbar, status strip and event log are never part of the samples.
+
+
 
 The host HWND is a sibling of `Chrome_RenderWidgetHostHWND`, not a child of it. Windows
 composites them by child z-order, and Chromium does not consider a foreign sibling to be part
@@ -171,7 +264,7 @@ The design answers with three pieces:
   keeps Node alive) re-raises. This is the only reliable defence, because the rebuild is a
   browser-internal event with no notification.
 * `hitTest(hostHwnd)` after attach, which reports the class name of the window at the
-  workspace centre. `workspace hit-test -> Qt683QWindowIcon` in the log is the proof that
+  workspace centre. `workspace hit-test -> Qt683QWindowOwnDCIcon` in the log is the proof that
   clicks will land where the user aims; a `Chrome_RenderWidgetHostHWND` there is logged as a
   warning, because it means the guard lost a race.
 
@@ -194,7 +287,7 @@ accept clicks while ignoring typing.
 
 `NativeEmbedding::ensureKeyboardFocus()` does exactly that, and the Qt side re-asserts it on
 every mouse press plus 60/200/500 ms later, because activating the shell makes Chromium take
-focus back on its own schedule. `GetGUIThreadInfo(...).hwndFocus == Qt683QWindowIcon` is the
+focus back on its own schedule. `GetGUIThreadInfo(...).hwndFocus == Qt683QWindowOwnDCIcon` is the
 observable result.
 
 The IME is the second half of the same problem. With a Chinese IME active, injected keys
@@ -252,7 +345,12 @@ One JSON object per line, UTF-8, `\n`-terminated, written with a single `WriteFi
 Qt → Electron: `ready`, `attached`, `detached`, `pong`, `dialog-opened`, `dialog-closed`,
 `error`, `closed`.
 
-Electron → Qt: `attach {parentHwnd}`, `detach`, `ping`, `dialog`, `close-dialog`, `quit`.
+Electron → Qt: `attach {parentHwnd}`, `detach`, `ping`, `dialog`, `close-dialog`, `quit`,
+`expose {reason}`.
+
+`expose` is the one notification the shell invents rather than forwards: it carries no reply,
+because the caller has nothing to wait for (§5.1). `pong` carries liveness plus the GL state, so
+one round trip serves both the "is it alive" and the "is it still animating" question (§4.1).
 
 The reader is a dedicated thread; dispatch happens on the GUI thread via
 `QMetaObject::invokeMethod(Qt::QueuedConnection)`, so a slow frame can never block the Qt event

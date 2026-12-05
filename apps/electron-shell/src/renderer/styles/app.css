@@ -373,6 +373,45 @@ button {
   margin-bottom: 6px;
 }
 
+.workspace__tagText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* DOM WebGL strip: the one place where web pixels and the native Qt surface are
+   visible side by side, because the host window covers everything below it. */
+.webgl-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 6px 1px 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-inset);
+}
+
+.webgl-badge__canvas {
+  width: 74px;
+  height: 22px;
+  display: block;
+  border-radius: 4px;
+}
+
+.webgl-badge__label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.webgl-badge__hint {
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: #4b5364;
+}
+
 /* ------------------------------------------------------------------- status */
 
 .status {
