@@ -1,7 +1,7 @@
 {
-  "startedAt": "2026-12-04T14:01:05.527Z",
-  "finishedAt": "2026-12-04T14:01:45.149Z",
-  "durationMs": 39622,
+  "startedAt": "2026-12-05T16:32:57.087Z",
+  "finishedAt": "2026-12-05T16:33:36.139Z",
+  "durationMs": 39052,
   "environment": {
     "electron": "38.8.6",
     "chrome": "140.0.7339.249",
@@ -38,7 +38,7 @@
         "electron": "38.8.6",
         "chrome": "140.0.7339.249",
         "node": "22.22.0",
-        "windowHwnd": "0x680DE4",
+        "windowHwnd": "0x660CF6",
         "windowBounds": {
           "x": 128,
           "y": 0,
@@ -56,8 +56,8 @@
       "ok": true,
       "detail": {
         "state": "READY",
-        "pid": 36476,
-        "qtHwnd": "0x00200da0",
+        "pid": 10776,
+        "qtHwnd": "0x002008ce",
         "startedFromElectron": true
       },
       "screenshot": "artifacts\\screenshots\\02-qt-standalone-from-shell.png"
@@ -69,13 +69,13 @@
       "ok": true,
       "detail": {
         "describe": {
-          "hwnd": "0x200DA0",
+          "hwnd": "0x2008CE",
           "alive": true,
           "className": "Qt683QWindowIcon",
           "title": "Qt Demo Application",
           "parentHwnd": "0x0",
           "ownerHwnd": "0x0",
-          "pid": 36476,
+          "pid": 10776,
           "visible": true,
           "enabled": true,
           "awareness": "per-monitor-v2",
@@ -105,14 +105,14 @@
       "ok": true,
       "detail": {
         "state": "ATTACHED",
-        "hostHwnd": "0x330E16",
-        "childHwnd": "0x00200da0",
+        "hostHwnd": "0x28058A",
+        "childHwnd": "0x002008ce",
         "verification": {
-          "hostHwnd": "0x330E16",
-          "childHwnd": "0x200DA0",
+          "hostHwnd": "0x28058A",
+          "childHwnd": "0x2008CE",
           "hostAlive": true,
           "childAlive": true,
-          "parentHwnd": "0x330E16",
+          "parentHwnd": "0x28058A",
           "isChildOfHost": true,
           "isTopLevel": false,
           "windowRect": {
@@ -187,16 +187,16 @@
       "detail": {
         "focus": {
           "focused": true,
-          "message": "focus moved to 0x200DA0"
+          "message": "focus moved to 0x2008CE"
         },
-        "expectedTarget": "0x00200da0",
+        "expectedTarget": "0x002008ce",
         "lastQtEvent": "pong",
         "hitTest": {
-          "hwnd": "0x200DA0",
+          "hwnd": "0x2008CE",
           "className": "Qt683QWindowIcon",
           "isHost": false,
           "isChild": true,
-          "childHwnd": "0x200DA0"
+          "childHwnd": "0x2008CE"
         },
         "note": "Hit test proves routing only; actual clicks and keys are exercised interactively (see docs/test-report.md)."
       },
@@ -208,7 +208,7 @@
       "title": "Invalid native input reports a meaningful error",
       "ok": true,
       "detail": {
-        "hostHwnd": "0x330E16",
+        "hostHwnd": "0x28058A",
         "errorMessage": "resize: unknown or destroyed host 0xDEADBEEF"
       }
     },
@@ -220,8 +220,8 @@
       "detail": {
         "state": "READY",
         "verification": {
-          "hostHwnd": "0x330E16",
-          "childHwnd": "0x200DA0",
+          "hostHwnd": "0x28058A",
+          "childHwnd": "0x2008CE",
           "hostAlive": true,
           "childAlive": true,
           "parentHwnd": "0x0",
@@ -250,11 +250,11 @@
       "detail": {
         "state": "ATTACHED",
         "verification": {
-          "hostHwnd": "0x330E16",
-          "childHwnd": "0x200DA0",
+          "hostHwnd": "0x28058A",
+          "childHwnd": "0x2008CE",
           "hostAlive": true,
           "childAlive": true,
-          "parentHwnd": "0x330E16",
+          "parentHwnd": "0x28058A",
           "isChildOfHost": true,
           "isTopLevel": false,
           "windowRect": {
@@ -308,16 +308,16 @@
       "title": "Qt modal dialog stays a real owned top-level window",
       "ok": true,
       "detail": {
-        "dialogHwnd": "0x0112082a",
-        "ownerHwnd": "0x00680de4",
+        "dialogHwnd": "0x00a70420",
+        "ownerHwnd": "0x00660cf6",
         "ownerReport": {
-          "hwnd": "0x680DE4",
+          "hwnd": "0x660CF6",
           "alive": true,
           "className": "Chrome_WidgetWin_1",
           "title": "Native Embed Demo",
           "parentHwnd": "0x0",
           "ownerHwnd": "0x0",
-          "pid": 37280,
+          "pid": 2652,
           "visible": true,
           "enabled": true,
           "awareness": "per-monitor-aware",
@@ -337,20 +337,20 @@
             "height": 875
           }
         },
-        "mainQtHwnd": "0x00200da0",
+        "mainQtHwnd": "0x002008ce",
         "ownerIsEmbeddedWindow": false,
         "ownerIsElectronWindow": true,
         "isPopup": true,
         "isChild": false,
         "expectedOwner": "a live top-level window: the Electron shell window once the Qt window is a child of the host, the Qt window itself when standalone",
         "describe": {
-          "hwnd": "0x112082A",
+          "hwnd": "0xA70420",
           "alive": true,
           "className": "Qt683QWindowIcon",
           "title": "Qt Modal Dialog - Qt Demo Application",
-          "parentHwnd": "0x680DE4",
-          "ownerHwnd": "0x680DE4",
-          "pid": 36476,
+          "parentHwnd": "0x660CF6",
+          "ownerHwnd": "0x660CF6",
+          "pid": 10776,
           "visible": true,
           "enabled": true,
           "awareness": "per-monitor-v2",
@@ -381,7 +381,7 @@
       "title": "Unexpected Qt termination does not crash Electron",
       "ok": true,
       "detail": {
-        "pidBefore": 36476,
+        "pidBefore": 10776,
         "state": "EXITED",
         "qtHwnd": null,
         "electronAlive": true
@@ -395,7 +395,7 @@
       "ok": true,
       "detail": {
         "state": "ATTACHED",
-        "pid": 16304
+        "pid": 3524
       },
       "screenshot": "artifacts\\screenshots\\10-restarted-and-reattached.png"
     },
@@ -405,9 +405,9 @@
       "title": "Electron shutdown leaves no orphaned Qt process",
       "ok": true,
       "detail": {
-        "orphanCount": 0,
+        "pids": [],
         "policy": "terminate (default); DEMO_SHUTDOWN_POLICY=detach is also supported",
-        "pids": []
+        "orphanCount": 0
       },
       "error": null,
       "source": "scripts/test.ps1"
@@ -418,13 +418,13 @@
       "title": "Real mouse click and real keystrokes reach the embedded Qt widgets",
       "ok": true,
       "detail": {
-        "generatedAt": "2026-12-04T22:01:49.1475989+08:00",
+        "generatedAt": "2026-12-06T00:33:37.7313763+08:00",
         "checks": [
           {
             "name": "shell window is foreground before input",
             "ok": true,
             "detail": {
-              "foreground": "0x1E0BFC"
+              "foreground": "0x2B06E2"
             }
           },
           {
@@ -438,7 +438,7 @@
             "name": "the Qt counter reacted to the click",
             "ok": true,
             "detail": {
-              "log": "[22:02:01] [info] [qt] [qt-demo] counter 1 (button clicked)"
+              "log": "[00:33:49] [info] [qt] [qt-demo] counter 1 (button clicked)"
             }
           },
           {

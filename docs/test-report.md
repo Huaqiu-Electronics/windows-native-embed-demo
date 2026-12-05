@@ -11,13 +11,14 @@ mouse button and types real keystrokes into the embedded Qt window.
 
 | | |
 | --- | --- |
-| Date | 2026-12-04 |
+| Date | 2026-12-05 |
 | Automated pass | 17/17, ~45 s wall clock |
-| Report file | `artifacts/test-report/autotest-2026-12-04T14-01-05-527Z.json` |
+| Report file | `artifacts/test-report/autotest-2026-12-05T16-32-57-087Z.json` |
 | Real-input check | 5/5, `artifacts/test-report/input-check.json` |
 | Packaged build | PASS — smoke test reached `ATTACHED` |
 | DPI matrix | 4/4, `artifacts/test-report/dpi-scaling.json` |
-| Screenshots | `artifacts/screenshots/01..13`, `dpi-100/125/150/200` |
+| Compositor matrix | 4 modes, `artifacts/test-report/gpu-matrix.json` (see `docs/gpu-experiment.md`) |
+| Screenshots | `artifacts/screenshots/01..13`, `dpi-100/125/150/200`, `gpu-mode-A/B/C/D` |
 
 ## 1. Environment
 
@@ -30,12 +31,19 @@ Recorded by the run itself (`environment` block of the JSON report):
 | Qt | 6.8.3, `msvc2022_64` |
 | Toolchain | MSVC 14.51.36231 (VS 18 Community), CMake 3.31.5, Ninja 1.12.1 |
 | pnpm / node-gyp | 11.28.5 / 11.5.0 |
+| GPU | Intel Iris Xe (ANGLE D3D11, driver 32.0.101.7088) selected; NVIDIA RTX 3060 Laptop present |
+| Compositor profile | **B** — `disable-direct-composition` + `disable-gpu-compositing` (GPU process kept) |
 | Display | one monitor, 1920×1080 physical, **125 % scaling, 120 DPI** |
 
 The scaling is part of the environment now, not a simulation: this desktop runs at 125 %,
 so every run in this report crosses the CSS-pixel → physical-pixel boundary for real
 (`hostDpi 120`, `scaleFactor 1.25`). The one remaining single-monitor limitation is the
 reason AC-17 can only be partially demonstrated (see §5.1).
+
+The compositor profile is a measured choice, not a default inherited from Chromium: mode B
+keeps hardware WebGL/WebGPU/video decode and GPU rasterisation while the embedded window stays
+correct, whereas mode A disables the GPU entirely and mode C loses the child's pixels after a
+few seconds of use. The matrix behind that statement is in `docs/gpu-experiment.md`.
 
 ## 2. How to reproduce
 
@@ -45,6 +53,7 @@ pnpm build
 pnpm test          # 17 acceptance steps, screenshots, exit code 0
 pnpm input-check   # real mouse click + real keystrokes into the embedded window
 pnpm dpi           # 100 / 125 / 150 / 200 % matrix
+pnpm gpu-matrix    # A/B/C/D compositor profiles: visibility, GPU features, benchmarks
 pnpm package -- -SmokeTest
 ```
 
@@ -343,14 +352,19 @@ embedded editor, and accessibility — the UIA tree across the process boundary 
 verified at all. Those are the most likely places for a real deployment to surprise
 someone.
 
-### 5.4 The compositor switches are mandatory and costly
+### 5.4 The compositor cost is smaller than it used to be, but not zero
 
-`disable-direct-composition` plus `disable-gpu` are what make a native child window visible
-at all (§6.1). The price is that the entire shell — every tab, not just the Qt one — is
-composited in software. Scrolling long lists and CSS animations in the Electron UI are
-noticeably cheaper to do without. This is a property of the Chromium/native-child
-combination, not of this demo, and any future host will have to pay it or find another
-route (compositing the native window into a shared texture, for instance).
+The demo runs with `disable-direct-composition` plus `disable-gpu-compositing`
+(mode B). DirectComposition is unconditionally incompatible with a child HWND (§6.1); GPU page
+compositing has to go because it drops the child's pixels over time (§6.11). What no longer
+has to go is the GPU process: hardware WebGL/WebGPU, hardware rasterisation and hardware video
+decode are all still enabled (§4.8, `docs/gpu-experiment.md`).
+
+The remaining cost is that the shell's DOM is composited on the CPU. In the measurements the
+Canvas2D raster benchmark came out within noise (12–15 ms per 120 frames across all four
+profiles), so this is a capability trade, not a frame-rate cliff: what mode A gives up is
+WebGL/WebGPU/video decode entirely, and what B keeps is exactly those. Anyone who needs GPU
+*page* compositing as well has to leave the child-HWND model (owned window or shared texture).
 
 ### 5.5 The embedded window is invisible to Alt+Tab, by design
 
@@ -394,12 +408,19 @@ Symptom: the Qt window was embedded, `GetParent` verified, the child had a valid
 and the workspace showed black, or a few horizontal bands. Filling the host's DC with
 magenta proved the pixels were being overwritten: Chromium's DirectComposition/DXGI present
 covered the entire client area, including native child windows. `WindowFromPoint` returned
-`Chrome_RenderWidgetHostHWND` and an `Intermediate D3D Window` sat in the tree; removing
-just DirectComposition was not enough, because the GPU path still presented over the child.
-Only with `disable-gpu` as well does Chromium composite in software and blit through GDI
-into `Chrome_RenderWidgetHostHWND`, after which the native child is visible. Both switches
-are in `apps/electron-shell/src/main/index.ts` with a comment saying they must not be
-"optimised" away.
+`Chrome_RenderWidgetHostHWND` and an `Intermediate D3D Window` sat in the tree.
+
+The first fix disabled both DirectComposition and the whole GPU stack, and the report claimed
+both were required. That claim was too broad, and this round corrects it with a paint marker
+and a four-profile matrix (`docs/gpu-experiment.md`): **DirectComposition is the
+unconditional blocker** (mode D → black workspace, marker pixels zero), while **GPU page
+compositing is a different failure** that a screenshot taken three seconds after attach cannot
+see (§6.11). `--disable-gpu` turned out to be unnecessary: mode B keeps the GPU process and
+hardware acceleration and renders the child correctly.
+
+The switches now live in `src/main/compositor.ts` behind `DEMO_COMPOSITOR_MODE`, so the
+requirement is explicit, selectable, and re-measurable instead of a comment promising that
+something must never be touched.
 
 ### 6.2 The remaining bands were a Qt layout bug, not a rendering bug
 
@@ -521,6 +542,29 @@ badge strip, so the numbers described a geometry that no longer existed). The tr
 takes the origin from `ClientToScreen()` on the real HWND, prints window-local coordinates
 and physical rectangles together, and is re-emitted 250 ms after every resize.
 
+### 6.11 GPU compositing passes a screenshot test and fails a user
+
+The last remaining question was whether the demo could give up only DirectComposition and keep
+GPU page compositing (mode C). The first test said yes: three seconds after attach, a
+screenshot showed the full Qt UI, the paint marker was present, the hit test was right, and the
+whole acceptance pass was green.
+
+Ten seconds of real interaction later, the workspace was a clock on black — the user's original
+symptom, reproduced by a supported-looking configuration:
+
+![Mode C after real input](../artifacts/screenshots/gpu-mode-C-after-input.png)
+
+The mechanism is not "Chromium paints over the child". It is that the GPU compositor's
+presentation discards the child's surface wherever the child has not repainted since the last
+frame, so only self-updating widgets survive. Two consequences for how this repository tests
+things: an attach-time screenshot is not evidence of visibility, and a widget-level paint log is
+not evidence either — only composited pixels taken *after* interaction count. That is why the
+Qt app now has an opt-in paint marker (`QT_DEMO_PAINT_MARKER`) and why `scripts/gpu-matrix.ps1`
+judges magenta pixels rather than brightness: both themes are dark, so "is it light?" answers
+the wrong question.
+
+Mode C is kept in the matrix as a negative control, not as a supported profile.
+
 ## 7. Answer to the final engineering question (§19)
 
 **Yes — with conditions that are now measured rather than assumed.**
@@ -532,11 +576,11 @@ resize, tab hide/show, focus, click, type, detach, reattach, crash, restart, shu
 works with the Qt side knowing nothing about Electron beyond a parent HWND string. The
 packaged build runs from a folder with no developer toolchain.
 
-The conditions, all evidenced above: the host must give up Chromium's GPU compositing
-(§6.1), the host must keep itself above Chromium's re-created web-content window (§6.5), the
-guest must survive being resized far below its preferred size (§6.2), the guest must repaint
-itself after its surface is rebuilt (§6.3, §6.8), keyboard focus and an IME context have to
-be bridged explicitly because focus is per input queue (§6.6, §6.7), and modality has to
-stay owned top-level dialogs rather than reparented children (§4.10). A guest that cannot be
-changed at all would fail on the repaint conditions — that is the honest limit of "without
-rewriting those applications".
+The conditions, all evidenced above: DirectComposition and GPU page compositing must both be
+off (§6.1, §6.11) while the GPU process itself can stay on, the host must keep itself above
+Chromium's re-created web-content window (§6.5), the guest must survive being resized far below
+its preferred size (§6.2), the guest must repaint itself after its surface is rebuilt (§6.3,
+§6.8), keyboard focus and an IME context have to be bridged explicitly because focus is per
+input queue (§6.6, §6.7), and modality has to stay owned top-level dialogs rather than
+reparented children (§4.10). A guest that cannot be changed at all would fail on the repaint
+conditions — that is the honest limit of "without rewriting those applications".

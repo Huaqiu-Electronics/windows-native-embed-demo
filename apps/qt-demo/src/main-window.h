@@ -12,6 +12,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QTimer;
 class QDialog;
+class QWidget;
 class NativeEmbedding;
 
 class MainWindow : public QMainWindow {
@@ -73,6 +74,9 @@ class MainWindow : public QMainWindow {
   QPushButton* detachButton_ = nullptr;
   QPushButton* plusButton_ = nullptr;
   QTimer* timer_ = nullptr;
+  // Opt-in screenshot marker (QT_DEMO_PAINT_MARKER): a magenta square that proves
+  // Qt's pixels actually reached the screen, not just Qt's backing store.
+  QWidget* paintMarker_ = nullptr;
 
   qint64 startedAt_ = 0;
   int counter_ = 0;

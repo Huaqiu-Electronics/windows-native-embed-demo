@@ -17,6 +17,7 @@
     "package": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1",
     "test": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1",
     "input-check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/input-check.ps1",
+    "gpu-matrix": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/gpu-matrix.ps1",
     "typecheck": "tsc -p packages/win32-host/tsconfig.json --noEmit && tsc -p apps/electron-shell/tsconfig.json --noEmit"
   },
   "devDependencies": {

@@ -2,14 +2,16 @@
 // native host, Qt process) and exposes it to the renderer over a small,
 // explicitly validated IPC surface.
 
-import { BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 
 import { LifecycleMachine } from './lifecycle';
 import { QtEvent, QtProcess } from './qt-process';
 import { WindowManager } from './window-manager';
 
 import {
+  CompositorInfo,
   DemoSnapshot,
+  GpuInfo,
   HostInitResult,
   IPC,
   LifecycleState,
@@ -54,15 +56,21 @@ export class DemoRuntime {
   #buffer: QtEvent[] = [];
   #busy = false;
   #shutdownPolicy: ShutdownPolicy;
+  #compositor: CompositorInfo;
+  #gpu: GpuInfo | null;
 
   constructor(options: {
     windows: WindowManager;
     qtExecutable: string;
     shutdownPolicy?: ShutdownPolicy;
+    compositor: CompositorInfo;
+    gpu: GpuInfo | null;
   }) {
     this.windows = options.windows;
     this.#qtExecutable = options.qtExecutable;
     this.#shutdownPolicy = options.shutdownPolicy ?? 'terminate';
+    this.#compositor = options.compositor;
+    this.#gpu = options.gpu;
 
     this.machine.on('transition', (record) => {
       this.log(
@@ -114,6 +122,7 @@ export class DemoRuntime {
       pid: this.qt.pid,
       qtHwnd: this.#qtHwnd,
       hostHwnd: this.windows.hostHwnd,
+      windowHwnd: this.windows.nativeParentHandle(),
       attached: this.machine.isAttached(),
       hostVisible: this.windows.hostVisible,
       workspace: bounds,
@@ -130,6 +139,17 @@ export class DemoRuntime {
       activeTab: this.#activeTab,
       addonPath: this.windows.host.addonPath,
       qtExecutable: this.#qtExecutable,
+      compositor: this.#compositor,
+      // Sampled on every snapshot rather than once at startup: the GPU process
+      // finishes initialising after `whenReady`, and a stale "disabled_software"
+      // would misreport a perfectly accelerated session.
+      gpu:
+        this.#gpu === null
+          ? null
+          : {
+              ...this.#gpu,
+              featureStatus: { ...(app.getGPUFeatureStatus() as unknown as Record<string, string>) },
+            },
       log: this.#log.slice(-120),
       error: this.#error,
     };

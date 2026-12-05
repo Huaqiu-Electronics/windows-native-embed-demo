@@ -90,23 +90,39 @@ web-content window (§6).
 original flags/geometry through Qt (not by hand — Qt's cache must stay correct), show, raise,
 activate, `SWP_FRAMECHANGED`.
 
-## 4. The compositor problem (the reason for two Chromium switches)
+## 4. The compositor problem (and the profile that solves it)
 
-A child HWND inside an Electron window is not automatically visible. Two independent Chromium
-paths paint over it:
+A child HWND inside an Electron window is not automatically visible. Three Chromium
+presentation facts matter, and they fail in different ways:
 
-| Path | What it does | What removes it |
+| Path | What it does to the child | What removes it |
 | --- | --- | --- |
-| DirectComposition | content is a `WS_EX_LAYERED` child (`Intermediate D3D Window`); the DWM composites layers above all siblings regardless of z-order | `--disable-direct-composition` |
-| GPU compositor present | presents through DXGI/DWM across the whole client area, covering child HWNDs | `--disable-gpu` (software compositing → GDI blits inside `Chrome_RenderWidgetHostHWND`) |
+| DirectComposition | the content becomes a `WS_EX_LAYERED` child (`Intermediate D3D Window`); the DWM composites it above every sibling regardless of z-order, so the workspace is **black** | `--disable-direct-composition` |
+| GPU page compositing | does not cover the child, but **loses its pixels** wherever the child has not repainted since the last present: after a few seconds only self-updating widgets (a clock) survive | `--disable-gpu-compositing` |
+| GPU process / hardware raster | nothing — the child stays visible, and WebGL, WebGPU, video decode and rasterisation keep working | *(keep it)* |
 
-Evidence for the second one: with only the first switch, a magenta `FillRect` into the host
-window's DC never reached the screen — Chromium's pixels were on top of the child no matter
-what z-order said. With software compositing the same fill shows, and so does Qt.
+Mode C (`disable-direct-composition` only) is the trap: three seconds after attach it is
+indistinguishable from a working session, and after real interaction the workspace is a clock
+on black. That is why "does the child appear?" is answered here with a screenshot taken later
+plus a paint marker, not with a hit test — `docs/gpu-experiment.md` records the measurements,
+the pixels and the mode matrix.
 
-This is a hard requirement of the design, documented in the README so nobody "optimises" it
-away. It also means screenshots must be real Win32 screen captures: `capturePage()` sees only
-Chromium's layers.
+The default profile is therefore B:
+
+```ts
+app.commandLine.appendSwitch('disable-direct-composition');
+app.commandLine.appendSwitch('disable-gpu-compositing');   // not disable-gpu
+```
+
+Profile A adds `disable-gpu` (everything software) and exists as the fallback for machines
+where the GPU path misbehaves; D is Chromium's default and reproduces the black workspace.
+The choice lives in `src/main/compositor.ts` behind `DEMO_COMPOSITOR_MODE`, is logged at
+startup, and is reported in every snapshot together with Chromium's own
+`getGPUFeatureStatus()` — sampled per snapshot, because sampling it once during `whenReady`
+reports `disabled_software` even in a GPU session.
+
+This also means screenshots must be real Win32 screen captures: `capturePage()` sees only
+Chromium's layers, and the embedded window is not one of them.
 
 ## 5. Repaint recovery (why an embedded Qt app repaints itself)
 

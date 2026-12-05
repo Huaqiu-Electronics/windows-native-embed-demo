@@ -36,6 +36,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QWidget>
 
 namespace {
 
@@ -221,6 +222,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     mainLayout->setSizeConstraint(QLayout::SetNoConstraint);
   }
   setMinimumSize(QSize(320, 240));
+
+  // Opt-in paint marker. A screenshot can only prove that Qt's pixels reached the
+  // composited screen if it has something unambiguous to look for: both themes are
+  // dark, so "is the workspace light?" would answer the wrong question. Magenta
+  // appears nowhere else in this UI.
+  if (qEnvironmentVariableIsSet("QT_DEMO_PAINT_MARKER")) {
+    paintMarker_ = new QWidget(centralWidget());
+    paintMarker_->setObjectName(QStringLiteral("paintMarker"));
+    paintMarker_->setStyleSheet(QStringLiteral("background:#FF00FF;"));
+    paintMarker_->setGeometry(8, 8, 48, 48);
+    paintMarker_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    paintMarker_->show();
+    paintMarker_->raise();
+  }
 
   timer_ = new QTimer(this);
   timer_->setInterval(1000);

@@ -47,12 +47,38 @@ export interface NativeOperationResult {
   at: string;
 }
 
+export type CompositorMode = 'A' | 'B' | 'C' | 'D';
+
+export interface CompositorInfo {
+  mode: CompositorMode;
+  label: string;
+  switches: string[];
+  expectation: string;
+}
+
+export interface GpuDeviceInfo {
+  vendorId?: number;
+  deviceId?: number;
+  vendorString?: string;
+  deviceString?: string;
+  driverVersion?: string;
+}
+
+export interface GpuInfo {
+  collectedAt: string;
+  featureStatus: Record<string, string>;
+  devices: GpuDeviceInfo[];
+  auxAttributes: Record<string, unknown>;
+}
+
+
 export interface DemoSnapshot {
   state: LifecycleState;
   previousState: LifecycleState | null;
   pid: number | null;
   qtHwnd: string | null;
   hostHwnd: string | null;
+  windowHwnd: string | null;
   attached: boolean;
   hostVisible: boolean;
   workspace: WorkspaceBounds | null;
@@ -69,6 +95,8 @@ export interface DemoSnapshot {
   activeTab: TabId;
   addonPath: string | null;
   qtExecutable: string | null;
+  compositor: CompositorInfo;
+  gpu: GpuInfo | null;
   log: LogEntry[];
   error: string | null;
 }

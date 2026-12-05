@@ -9,6 +9,7 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { runAutotest } from './autotest';
+import { applyCompositorProfile, collectGpuReport, parseCompositorMode } from './compositor';
 import { DemoRuntime, registerIpc } from './ipc';
 import { RENDERER_SCHEME, resolveAppPaths } from './paths';
 import { WindowManager } from './window-manager';
@@ -23,15 +24,13 @@ app.setAppUserModelId('com.windows-native-embed-demo.shell');
 // says. Turning DirectComposition off puts the web contents back into an ordinary
 // redirection surface inside Chrome_RenderWidgetHostHWND, which z-order then
 // applies to normally.
-app.commandLine.appendSwitch('disable-direct-composition');
-
-// DirectComposition is not the only GPU path that paints over native children:
-// with the GPU compositor enabled the browser still presents through DXGI/DWM
-// into the whole client area, which silently covers every child HWND regardless
-// of z-order. Software compositing keeps Chromium on GDI blits inside
-// Chrome_RenderWidgetHostHWND, and only then does the Qt child stay visible.
-// This is a hard architectural requirement of the demo, not a performance hint.
-app.commandLine.appendSwitch('disable-gpu');
+//
+// GPU compositing is the second path that paints over native children, so the
+// default profile disables that too. Which combination is actually required is an
+// empirical question: `DEMO_COMPOSITOR_MODE` (A|B|C|D) selects the profile, the
+// snapshot reports what Chromium ended up enabling, and `pnpm gpu-matrix` measures
+// all four. See docs/gpu-experiment.md.
+const COMPOSITOR = applyCompositorProfile(parseCompositorMode(process.env.DEMO_COMPOSITOR_MODE));
 
 // A dedicated scheme gives the renderer a real, secure origin. Loading the UI
 // from file:// would make CSP 'self' semantics awkward and is closer to how a
@@ -57,8 +56,13 @@ async function teardown(): Promise<void> {
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   const paths = resolveAppPaths();
+
+  // Reported rather than asserted: what Chromium enabled and what we asked for are
+  // two different facts, and only the first one decides whether the shell is really
+  // GPU accelerated.
+  const gpu = await collectGpuReport();
 
   protocol.handle(RENDERER_SCHEME, async (request) => {
     const url = new URL(request.url);
@@ -82,6 +86,8 @@ app.whenReady().then(() => {
     windows,
     qtExecutable: paths.qtExecutable,
     shutdownPolicy: process.env.DEMO_SHUTDOWN_POLICY === 'detach' ? 'detach' : 'terminate',
+    compositor: COMPOSITOR,
+    gpu,
   });
 
   const window = windows.createWindow(paths.preload, paths.rendererUrl);
@@ -91,6 +97,17 @@ app.whenReady().then(() => {
   runtime.log('info', 'electron', `addon   ${paths.addon}`);
   runtime.log('info', 'electron', `qt exe  ${paths.qtExecutable}`);
   runtime.log('info', 'electron', `electron ${process.versions.electron} · chrome ${process.versions.chrome}`);
+  runtime.log(
+    'info',
+    'electron',
+    `compositor ${COMPOSITOR.mode}: ${COMPOSITOR.label} [${COMPOSITOR.switches.join(', ') || 'defaults'}]`
+  );
+  runtime.log(
+    'info',
+    'electron',
+    `gpu ${gpu.devices.map((device) => device.deviceString ?? 'unknown').join(' | ') || 'no device'} · ` +
+      `gpu_compositing=${gpu.featureStatus.gpu_compositing ?? '?'} webgl=${gpu.featureStatus.webgl ?? '?'}`
+  );
 
   // Renderer console output is forwarded to the main process log: without this a
   // failed bundle load is just a blank window with no explanation.
