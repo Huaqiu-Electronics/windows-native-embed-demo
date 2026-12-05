@@ -237,6 +237,13 @@ bool NativeEmbedding::applyChildStyle(QString* error) {
 // painted: only widgets that update on their own -- the clock, the event list --
 // ever reach the screen. Marking each widget dirty and painting once on the next
 // event-loop turn brings the whole tree back.
+//
+// The schedule is one pass plus one retry, not the six passes this used to run
+// over 1.2 s: a forced repaint is a visible full-area redraw, and six of them per
+// focus change is what made the pane read as blinking on every click. The single
+// synchronous repaint() before the retry is deliberate -- the first pass can run
+// before Windows exposes the new surface, and a queued update() is then dropped,
+// which leaves the window showing only the widgets that update on their own.
 void NativeEmbedding::forceFullRepaint() {
   if (window_ == nullptr) {
     return;
@@ -247,13 +254,13 @@ void NativeEmbedding::forceFullRepaint() {
       widget->update();
     }
     window_->update();
-    window_->repaint();
   };
 
   markAll();
+  window_->repaint();
   // The first pass can still run before Windows has exposed the new surface, in
   // which case Qt drops the updates again. Repeat once the window is really up.
-  for (const int delayMs : {0, 50, 250, 600, 1200}) {
+  for (const int delayMs : {0, 120}) {
     QTimer::singleShot(delayMs, window_, [this, markAll]() {
       if (window_ == nullptr || !attached_) {
         return;

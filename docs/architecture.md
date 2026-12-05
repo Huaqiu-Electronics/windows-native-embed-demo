@@ -185,7 +185,7 @@ Windows does tell us the surface is back, but only the *top-level* owner receive
 messages. So the shell converts them into an explicit protocol event:
 
 ```
-window 'restore' | 'show' | 'focus'
+window 'restore' | 'show'
         │  (debounced 120 ms, reasons coalesced)
         ▼
 raiseHost() + hitTestHost()          ← z-order first: a repaint into a covered child is wasted
@@ -193,14 +193,21 @@ raiseHost() + hitTestHost()          ← z-order first: a repaint into a covered
 qt.send({ type: 'expose', reason })  ← fire-and-forget, no reply
         ▼
 MainWindow::handleExposed(reason)
-        ├── NativeEmbedding::forceFullRepaint()          (0/50/250/600/1200 ms sweep)
+        ├── NativeEmbedding::forceFullRepaint()          (synchronous pass + 0/120 ms retry)
         └── +120 ms: repaintAll() + forceFullRepaint()   (after DWM restored the surface)
 ```
 
 Two details matter. The z-order raise has to happen *before* the repaint, because Chromium may
 have rebuilt its content window while the shell was in the background (§6). And the debounce has
-to exist: activation arrives as a burst of `restore`+`show`+`focus`, and three full repaints in
-50 ms are pure flicker.
+to exist: activation arrives as a burst of `restore`+`show`, and three full repaints in 50 ms are
+pure flicker.
+
+`'focus'` used to be in that list and is not any more. Focus does not destroy the child's
+surface, and inside the workspace it moves between the embedded Qt window and Chromium's
+web-content window on every click — so each click queued an expose and paid for a full repaint of
+the whole pane, six of them over 1.2 s. That is the "the pane blinks when I click" report; the
+sweep is one pass plus one retry now, for the same reason (a repaint storm is a visible redraw,
+not just a cost). See `docs/test-report.md` §6.14.
 
 `'resize'` is deliberately not bound to this path — the renderer's bounds update already goes
 through `resizeEvent`, and doing both would double the work.

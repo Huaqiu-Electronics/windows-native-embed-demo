@@ -360,18 +360,25 @@ void MainWindow::buildUi() {
   // in the top row keeps it on the first screen; a 170 px strip anywhere below the
   // input pushed the input out of view, and pushing the strip lower hid the triangle
   // instead. The label is refreshed once a second with the frame counter.
-  glPreview_ = new GlPreview();
-  glLabel_ = new QLabel(QStringLiteral("initialising…"), nullptr);
-  glLabel_->setObjectName(QStringLiteral("hintLabel"));
-  glLabel_->setWordWrap(true);
+  //
+  // QT_DEMO_NO_GL drops the widget entirely: the two diagnostics below exist to
+  // separate "this window flickers because it has a GL surface" from "because it is
+  // a foreign-process child", and a switch is cheaper than a rebuild.
+  const bool withGl = !qEnvironmentVariableIsSet("QT_DEMO_NO_GL");
+  if (withGl) {
+    glPreview_ = new GlPreview();
+    glLabel_ = new QLabel(QStringLiteral("initialising…"), nullptr);
+    glLabel_->setObjectName(QStringLiteral("hintLabel"));
+    glLabel_->setWordWrap(true);
 
-  auto* glContent = new QWidget();
-  auto* glLayout = new QVBoxLayout(glContent);
-  glLayout->setContentsMargins(0, 0, 0, 0);
-  glLayout->setSpacing(4);
-  glLayout->addWidget(glPreview_);
-  glLayout->addWidget(glLabel_);
-  topRow->addWidget(MakeCard(QStringLiteral("OPENGL (QT)"), glContent), 4);
+    auto* glContent = new QWidget();
+    auto* glLayout = new QVBoxLayout(glContent);
+    glLayout->setContentsMargins(0, 0, 0, 0);
+    glLayout->setSpacing(4);
+    glLayout->addWidget(glPreview_);
+    glLayout->addWidget(glLabel_);
+    topRow->addWidget(MakeCard(QStringLiteral("OPENGL (QT)"), glContent), 4);
+  }
 
   auto* embeddingContent = new QWidget();
   auto* embeddingBox = new QVBoxLayout(embeddingContent);
@@ -751,8 +758,10 @@ void MainWindow::paintEvent(QPaintEvent* event) {
   if (qEnvironmentVariableIsSet("QT_DEMO_TRACE_GEOMETRY")) {
     const QRect rect = event->rect();
     const QRect region = event->region().boundingRect();
+    // Wall-clock stamp: correlating a paint with something observed outside the
+    // process (a captured frame, a flash) needs milliseconds, not seconds.
     ControlChannel::logDiagnostic(
-        QStringLiteral("paint rect=%1,%2 %3x%4 region=%5,%6 %7x%8")
+        QStringLiteral("paint rect=%1,%2 %3x%4 region=%5,%6 %7x%8 at=%9")
             .arg(rect.x())
             .arg(rect.y())
             .arg(rect.width())
@@ -760,7 +769,8 @@ void MainWindow::paintEvent(QPaintEvent* event) {
             .arg(region.x())
             .arg(region.y())
             .arg(region.width())
-            .arg(region.height()));
+            .arg(region.height())
+            .arg(QDateTime::currentMSecsSinceEpoch()));
   }
 }
 

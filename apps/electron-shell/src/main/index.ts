@@ -101,7 +101,11 @@ app.whenReady().then(async () => {
   // the renderer's bounds report, which already forces a repaint.
   window.on('restore', () => runtime?.notifyExposed('restore'));
   window.on('show', () => runtime?.notifyExposed('show'));
-  window.on('focus', () => runtime?.notifyExposed('focus'));
+  // Focus is deliberately not an expose. It does not destroy the child's surface,
+  // and inside the workspace focus ping-pongs between the embedded Qt window and
+  // Chromium's content window, so every click produced a 'focus' here -- which
+  // turned into a full repaint of the whole Qt window and read as the pane blinking.
+  // The transitions that really lose pixels are restore/show (above) and resize.
 
   runtime.log('info', 'electron', `addon   ${paths.addon}`);
   runtime.log('info', 'electron', `qt exe  ${paths.qtExecutable}`);

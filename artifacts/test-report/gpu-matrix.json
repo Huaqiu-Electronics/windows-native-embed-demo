@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T01:44:53.9429909+08:00",
+  "generatedAt": "2026-12-06T03:21:08.5903814+08:00",
   "environment": {
     "electron": "38.8.6",
     "os": "Microsoft Windows NT 10.0.26200.0",
@@ -9,18 +9,18 @@
   "modes": [
     {
       "mode": "A",
-      "startedAt": "2026-12-06T01:42:10.2048528+08:00",
+      "startedAt": "2026-12-06T03:18:15.5222640+08:00",
       "probe": {
-        "attachedAfterMs": 16,
-        "hitTest": "Qt683QWindowOwnDCIcon (0x550762)",
+        "attachedAfterMs": 20,
+        "hitTest": "Chrome_RenderWidgetHostHWND (0x10057C) -- web content is above the host",
         "snapshot": {
           "state": "ATTACHED",
           "attached": true,
           "hostVisible": true,
-          "hostHwnd": "0x9B07E0",
-          "windowHwnd": "0x54131C",
-          "qtHwnd": "0x00550762",
-          "pid": 2928,
+          "hostHwnd": "0x4005AC",
+          "windowHwnd": "0x4E12F6",
+          "qtHwnd": "0x001f1498",
+          "pid": 25140,
           "workspace": {
             "x": 15,
             "y": 186,
@@ -48,7 +48,7 @@
             "expectation": "embedded window visible; every Chromium surface rasterised in software"
           },
           "gpu": {
-            "collectedAt": "2026-12-05T17:42:10.446Z",
+            "collectedAt": "2026-12-05T19:18:15.891Z",
             "featureStatus": {
               "2d_canvas": "unavailable_software",
               "direct_rendering_display_compositor": "disabled_off_ok",
@@ -149,20 +149,20 @@
           },
           "qtGl": null,
           "log": [
+            "ready pid=25140 hwnd=0x001f1498 awareness=per-monitor-v2",
             "state STARTING -> READY (Qt reported ready)",
-            "[qt-demo] ready pid=2928 hwnd=0x00550762 awareness=per-monitor-v2 channel=json-lines",
             "state READY -> ATTACHING (attach requested)",
-            "[qt-demo] attach command for parent 0x9B07E0",
-            "[qt-demo:native] attached to 0x009b07e0 [style=0x56000000 exStyle=0x00010000] [parent=0x009b07e0]",
+            "[qt-demo] attach command for parent 0x4005AC",
+            "[qt-demo:native] attached to 0x004005ac [style=0x56000000 exStyle=0x00010000] [parent=0x004005ac]",
             "attached style style=0x56000000 exStyle=0x00010000",
-            "child registered 0x00550762 client=1563x594 childDpi=120",
-            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x550762)",
+            "child registered 0x001f1498 client=1563x594 childDpi=120",
+            "workspace hit-test -> Chrome_RenderWidgetHostHWND (0x10057C) -- web content is above the host",
             "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)",
-            "console: 2 (0:[GroupMarkerNotSet(crbug.com/242999)!:A0402800042D0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader (about:flags#enable-unsafe-swiftshader) flag to opt in to lower security guarantees for trusted content.)",
-            "console: 2 (0:[.WebGL-0x42040102bf00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
-            "console: 2 (0:[.WebGL-0x42040102bf00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
-            "console: 2 (0:[.WebGL-0x42040102bf00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
-            "console: 2 (0:[.WebGL-0x42040102bf00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat))"
+            "console: 2 (0:[GroupMarkerNotSet(crbug.com/242999)!:A0002800243A0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader (about:flags#enable-unsafe-swiftshader) flag to opt in to lower security guarantees for trusted content.)",
+            "console: 2 (0:[.WebGL-0x242401017800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
+            "console: 2 (0:[.WebGL-0x242401017800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
+            "console: 2 (0:[.WebGL-0x242401017800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
+            "console: 2 (0:[.WebGL-0x242401017800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat))"
           ]
         },
         "probe": {
@@ -171,14 +171,14 @@
           "vendor": "Google Inc. (Google)",
           "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
           "softwareLikely": true,
-          "ms200Frames": 0,
+          "ms200Frames": 1,
           "contextLost": false,
           "canvas2d": {
             "available": true,
-            "ms120Frames": 13
+            "ms120Frames": 14
           },
           "rafMeanMs": 5.9,
-          "rafP95Ms": 7.5
+          "rafP95Ms": 6.7
         }
       },
       "pixels": {
@@ -187,7 +187,7 @@
         "lightFraction": 0.002,
         "darkFraction": 0.909,
         "meanLuma": 29.4,
-        "lumaStdDev": 24.8,
+        "lumaStdDev": 24.9,
         "verdict": "visible"
       },
       "screenshot": "artifacts/screenshots/gpu-mode-A.png",
@@ -201,26 +201,26 @@
           "lightFraction": 0.002,
           "darkFraction": 0.909,
           "meanLuma": 29.4,
-          "lumaStdDev": 24.8,
+          "lumaStdDev": 24.9,
           "verdict": "visible"
         }
       },
-      "finishedAt": "2026-12-06T01:42:51.6096212+08:00"
+      "finishedAt": "2026-12-06T03:18:59.3816477+08:00"
     },
     {
       "mode": "B",
-      "startedAt": "2026-12-06T01:42:51.6193207+08:00",
+      "startedAt": "2026-12-06T03:18:59.3935923+08:00",
       "probe": {
-        "attachedAfterMs": 17,
-        "hitTest": "Qt683QWindowOwnDCIcon (0x620616)",
+        "attachedAfterMs": 16,
+        "hitTest": "Chrome_RenderWidgetHostHWND (0x10057C) -- web content is above the host",
         "snapshot": {
           "state": "ATTACHED",
           "attached": true,
           "hostVisible": true,
-          "hostHwnd": "0x5D132C",
-          "windowHwnd": "0x4812AC",
-          "qtHwnd": "0x00620616",
-          "pid": 23408,
+          "hostHwnd": "0x4F12F6",
+          "windowHwnd": "0x4A12BE",
+          "qtHwnd": "0x003312e4",
+          "pid": 20376,
           "workspace": {
             "x": 15,
             "y": 186,
@@ -248,7 +248,7 @@
             "expectation": "embedded window visible and stable; hardware WebGL/raster, CPU page compositing"
           },
           "gpu": {
-            "collectedAt": "2026-12-05T17:42:51.865Z",
+            "collectedAt": "2026-12-05T19:18:59.809Z",
             "featureStatus": {
               "2d_canvas": "enabled",
               "direct_rendering_display_compositor": "disabled_off_ok",
@@ -351,17 +351,17 @@
           "log": [
             "gpu Intel(R) Iris(R) Xe Graphics | NVIDIA GeForce RTX 3060 Laptop GPU | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Microsoft Basic Render Driver · gpu_compositing=disabled_software webgl=disabled_off",
             "renderer loaded {\"nodes\":2,\"text\":\"Native Embed Demo\\nQt Widgets inside an Electron workspace\\n—\\n▢\\n✕\\nHome\\nQt Workspac\"}",
-            "host ready 0x5D132C dpi=120 scale=1.25",
+            "host ready 0x4F12F6 dpi=120 scale=1.25",
             "state STOPPED -> STARTING (launch requested)",
-            "ready pid=23408 hwnd=0x00620616 awareness=per-monitor-v2",
+            "[qt-demo] ready pid=20376 hwnd=0x003312e4 awareness=per-monitor-v2 channel=json-lines",
+            "ready pid=20376 hwnd=0x003312e4 awareness=per-monitor-v2",
             "state STARTING -> READY (Qt reported ready)",
-            "[qt-demo] ready pid=23408 hwnd=0x00620616 awareness=per-monitor-v2 channel=json-lines",
             "state READY -> ATTACHING (attach requested)",
-            "[qt-demo] attach command for parent 0x5D132C",
-            "[qt-demo:native] attached to 0x005d132c [style=0x56000000 exStyle=0x00010000] [parent=0x005d132c]",
+            "[qt-demo] attach command for parent 0x4F12F6",
+            "[qt-demo:native] attached to 0x004f12f6 [style=0x56000000 exStyle=0x00010000] [parent=0x004f12f6]",
             "attached style style=0x56000000 exStyle=0x00010000",
-            "child registered 0x00620616 client=1563x594 childDpi=120",
-            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x620616)",
+            "child registered 0x003312e4 client=1563x594 childDpi=120",
+            "workspace hit-test -> Chrome_RenderWidgetHostHWND (0x10057C) -- web content is above the host",
             "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)"
           ]
         },
@@ -375,7 +375,7 @@
           "contextLost": false,
           "canvas2d": {
             "available": true,
-            "ms120Frames": 18
+            "ms120Frames": 13
           },
           "rafMeanMs": 5.9,
           "rafP95Ms": 7.2
@@ -401,26 +401,26 @@
           "lightFraction": 0.002,
           "darkFraction": 0.909,
           "meanLuma": 29.4,
-          "lumaStdDev": 24.8,
+          "lumaStdDev": 24.9,
           "verdict": "visible"
         }
       },
-      "finishedAt": "2026-12-06T01:43:32.2939105+08:00"
+      "finishedAt": "2026-12-06T03:19:42.5316555+08:00"
     },
     {
       "mode": "C",
-      "startedAt": "2026-12-06T01:43:32.2982305+08:00",
+      "startedAt": "2026-12-06T03:19:42.5358829+08:00",
       "probe": {
-        "attachedAfterMs": 19,
-        "hitTest": "Qt683QWindowOwnDCIcon (0x630616)",
+        "attachedAfterMs": 16,
+        "hitTest": "Chrome_RenderWidgetHostHWND (0x10057C) -- web content is above the host",
         "snapshot": {
           "state": "ATTACHED",
           "attached": true,
           "hostVisible": true,
-          "hostHwnd": "0x6206E6",
-          "windowHwnd": "0x661316",
-          "qtHwnd": "0x00630616",
-          "pid": 26664,
+          "hostHwnd": "0xAD07F4",
+          "windowHwnd": "0x16207EE",
+          "qtHwnd": "0x00740988",
+          "pid": 25764,
           "workspace": {
             "x": 15,
             "y": 186,
@@ -447,7 +447,7 @@
             "expectation": "looks right just after attach, then the child loses pixels (only self-updating widgets survive)"
           },
           "gpu": {
-            "collectedAt": "2026-12-05T17:43:32.526Z",
+            "collectedAt": "2026-12-05T19:19:42.849Z",
             "featureStatus": {
               "2d_canvas": "enabled",
               "direct_rendering_display_compositor": "disabled_off_ok",
@@ -550,17 +550,17 @@
           "log": [
             "gpu Intel(R) Iris(R) Xe Graphics | NVIDIA GeForce RTX 3060 Laptop GPU | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Microsoft Basic Render Driver · gpu_compositing=disabled_software webgl=disabled_off",
             "renderer loaded {\"nodes\":2,\"text\":\"Native Embed Demo\\nQt Widgets inside an Electron workspace\\n—\\n▢\\n✕\\nHome\\nQt Workspac\"}",
-            "host ready 0x6206E6 dpi=120 scale=1.25",
+            "host ready 0xAD07F4 dpi=120 scale=1.25",
             "state STOPPED -> STARTING (launch requested)",
-            "ready pid=26664 hwnd=0x00630616 awareness=per-monitor-v2",
+            "ready pid=25764 hwnd=0x00740988 awareness=per-monitor-v2",
             "state STARTING -> READY (Qt reported ready)",
-            "[qt-demo] ready pid=26664 hwnd=0x00630616 awareness=per-monitor-v2 channel=json-lines",
+            "[qt-demo] ready pid=25764 hwnd=0x00740988 awareness=per-monitor-v2 channel=json-lines",
             "state READY -> ATTACHING (attach requested)",
-            "[qt-demo] attach command for parent 0x6206E6",
-            "[qt-demo:native] attached to 0x006206e6 [style=0x56000000 exStyle=0x00010000] [parent=0x006206e6]",
+            "[qt-demo] attach command for parent 0xAD07F4",
+            "[qt-demo:native] attached to 0x00ad07f4 [style=0x56000000 exStyle=0x00010000] [parent=0x00ad07f4]",
             "attached style style=0x56000000 exStyle=0x00010000",
-            "child registered 0x00630616 client=1563x594 childDpi=120",
-            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x630616)",
+            "child registered 0x00740988 client=1563x594 childDpi=120",
+            "workspace hit-test -> Chrome_RenderWidgetHostHWND (0x10057C) -- web content is above the host",
             "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)"
           ]
         },
@@ -570,14 +570,14 @@
           "vendor": "Google Inc. (Intel)",
           "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
           "softwareLikely": false,
-          "ms200Frames": 1,
+          "ms200Frames": 0,
           "contextLost": false,
           "canvas2d": {
             "available": true,
-            "ms120Frames": 13
+            "ms120Frames": 12
           },
           "rafMeanMs": 5.8,
-          "rafP95Ms": 7.2
+          "rafP95Ms": 6.9
         }
       },
       "pixels": {
@@ -604,22 +604,22 @@
           "verdict": "covered"
         }
       },
-      "finishedAt": "2026-12-06T01:44:13.3776908+08:00"
+      "finishedAt": "2026-12-06T03:20:25.6115855+08:00"
     },
     {
       "mode": "D",
-      "startedAt": "2026-12-06T01:44:13.3810076+08:00",
+      "startedAt": "2026-12-06T03:20:25.6179283+08:00",
       "probe": {
-        "attachedAfterMs": 20,
-        "hitTest": "Qt683QWindowOwnDCIcon (0x59131C)",
+        "attachedAfterMs": 18,
+        "hitTest": "Chrome_RenderWidgetHostHWND (0x10057C) -- web content is above the host",
         "snapshot": {
           "state": "ATTACHED",
           "attached": true,
           "hostVisible": true,
-          "hostHwnd": "0x5A0762",
-          "windowHwnd": "0x4106E4",
-          "qtHwnd": "0x0059131c",
-          "pid": 25804,
+          "hostHwnd": "0x471286",
+          "windowHwnd": "0x2C12FA",
+          "qtHwnd": "0x005312f6",
+          "pid": 17028,
           "workspace": {
             "x": 15,
             "y": 186,
@@ -644,7 +644,7 @@
             "expectation": "fails: the DirectComposition layer covers the native child"
           },
           "gpu": {
-            "collectedAt": "2026-12-05T17:44:13.609Z",
+            "collectedAt": "2026-12-05T19:20:25.946Z",
             "featureStatus": {
               "2d_canvas": "enabled",
               "direct_rendering_display_compositor": "disabled_off_ok",
@@ -747,17 +747,17 @@
           "log": [
             "gpu Intel(R) Iris(R) Xe Graphics | NVIDIA GeForce RTX 3060 Laptop GPU | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Microsoft Basic Render Driver · gpu_compositing=disabled_software webgl=disabled_off",
             "renderer loaded {\"nodes\":2,\"text\":\"Native Embed Demo\\nQt Widgets inside an Electron workspace\\n—\\n▢\\n✕\\nHome\\nQt Workspac\"}",
-            "host ready 0x5A0762 dpi=120 scale=1.25",
+            "host ready 0x471286 dpi=120 scale=1.25",
             "state STOPPED -> STARTING (launch requested)",
-            "ready pid=25804 hwnd=0x0059131c awareness=per-monitor-v2",
+            "ready pid=17028 hwnd=0x005312f6 awareness=per-monitor-v2",
             "state STARTING -> READY (Qt reported ready)",
-            "[qt-demo] ready pid=25804 hwnd=0x0059131c awareness=per-monitor-v2 channel=json-lines",
+            "[qt-demo] ready pid=17028 hwnd=0x005312f6 awareness=per-monitor-v2 channel=json-lines",
             "state READY -> ATTACHING (attach requested)",
-            "[qt-demo] attach command for parent 0x5A0762",
-            "[qt-demo:native] attached to 0x005a0762 [style=0x56000000 exStyle=0x00010000] [parent=0x005a0762]",
+            "[qt-demo] attach command for parent 0x471286",
+            "[qt-demo:native] attached to 0x00471286 [style=0x56000000 exStyle=0x00010000] [parent=0x00471286]",
             "attached style style=0x56000000 exStyle=0x00010000",
-            "child registered 0x0059131c client=1563x594 childDpi=120",
-            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x59131C)",
+            "child registered 0x005312f6 client=1563x594 childDpi=120",
+            "workspace hit-test -> Chrome_RenderWidgetHostHWND (0x10057C) -- web content is above the host",
             "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)"
           ]
         },
@@ -767,11 +767,11 @@
           "vendor": "Google Inc. (Intel)",
           "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
           "softwareLikely": false,
-          "ms200Frames": 0,
+          "ms200Frames": 1,
           "contextLost": false,
           "canvas2d": {
             "available": true,
-            "ms120Frames": 13
+            "ms120Frames": 12
           },
           "rafMeanMs": 5.8,
           "rafP95Ms": 6.3
@@ -801,7 +801,7 @@
           "verdict": "covered"
         }
       },
-      "finishedAt": "2026-12-06T01:44:53.9425247+08:00"
+      "finishedAt": "2026-12-06T03:21:08.5897397+08:00"
     }
   ]
 }

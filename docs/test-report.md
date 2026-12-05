@@ -440,6 +440,11 @@ profiles), so this is a capability trade, not a frame-rate cliff: what mode A gi
 WebGL/WebGPU/video decode entirely, and what B keeps is exactly those. Anyone who needs GPU
 *page* compositing as well has to leave the child-HWND model (owned window or shared texture).
 
+One smaller cost survives on the guest side: because the Qt window contains a `QOpenGLWidget`, the
+window is an own-DC surface, and every repaint swaps the whole surface. Idle, that is the 1 Hz
+clock — one blank frame per second in a 165 Hz screen grab (§6.14). Nothing repaints it on input
+any more.
+
 ### 5.5 The embedded window is invisible to Alt+Tab, by design
 
 A `WS_CHILD` window does not appear in Alt+Tab or the taskbar; only the shell does. Modal
@@ -711,6 +716,45 @@ widget *reported*, which were correct and outside the window.
 The fix is layout, not test: the GL surface now shares the top row, at 96 px, where it is on the
 first screen together with the controls the demo is about. The lesson generalises — an embedded
 workspace is short, and any control the demo claims to test has to stay inside it.
+
+### 6.14 The pane blinked on every click, because focus was treated as an expose
+
+The reported symptom was blunt: every click and every keystroke made the whole Qt area flash.
+The cause was not the compositor and not the paint path — it was an event that was never an
+expose being handled as one. `window.on('focus')` in the shell called `notifyExposed('focus')`,
+which became `MainWindow::handleExposed` → `forceFullRepaint()`, and that method painted the
+whole window on a `{0, 50, 250, 600, 1200}` ms schedule. Inside the workspace, focus ping-pongs
+between the embedded Qt window and Chromium's web-content window on every press, so one click
+bought six full-window repaints in 1.2 s — a redraw storm that reads exactly as blinking.
+
+Focus does not destroy the child's surface; `restore` and `show` do, and they stay wired to
+`notifyExposed`. Removing the focus subscription and collapsing the repaint schedule to one pass
+plus one retry turns the storm into nothing:
+
+|                                | before | after |
+| ------------------------------ | -----: | ----: |
+| expose events per interaction  |      2 |     0 |
+| full-window paints per run     |     62 |    18 |
+| paints per run (all rects)     |     90 |    36 |
+
+The 18 that remain are the attach-time resize passes; in steady state, twenty-four clicks and
+six keystrokes over fourteen seconds produced **zero** window-wide paints — the only paint in
+that window is the clock label, `rect=41,178 830x65`, once a second. Both numbers come with
+`at=<epoch ms>` stamps (`QT_DEMO_TRACE_GEOMETRY`) so a paint can be matched against a captured
+frame.
+
+Two things this does *not* fix, recorded here so they are not rediscovered as bugs:
+
+* The clock's 1 Hz repaint still swaps the whole surface, because the window is a single own-DC
+  surface while it contains a `QOpenGLWidget` (§6.11). A 165 Hz screen grab catches exactly one
+  blank frame per clock tick — one per second, not one per click. Remedy would be to take GL out
+  of the pane; both attempts (offscreen `QOpenGLContext` + FBO readback, and
+  `QOpenGLWindow` + `createWindowContainer`) painted the *reparented* window's raster surface
+  stale or not at all — the card layout comes back from before the GL card existed — so the GL
+  widget stays and the artifact stays.
+* `QT_DEMO_SLOW_PAINT`, added while chasing this, cannot be used as evidence: Qt flushes the
+  backing store after `paintEvent` returns, so a slow paint does not widen the window in which a
+  capture can see a half-drawn frame. It was removed again.
 
 ## 7. Answer to the final engineering question (§19)
 
