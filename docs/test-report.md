@@ -756,6 +756,45 @@ Two things this does *not* fix, recorded here so they are not rediscovered as bu
   backing store after `paintEvent` returns, so a slow paint does not widen the window in which a
   capture can see a half-drawn frame. It was removed again.
 
+### 6.15 The per-click focus retries were real work, but not the blink
+
+The next hypothesis was the guest's own input path: every mouse press called
+`takeKeyboardFocus()` and then repeated it at 60, 200 and 500 ms, each call being an
+`AttachThreadInput` + `SetFocus` pair across the process boundary. Four of those per click is
+aggressive enough to look like a cause, so it was measured before anything was changed.
+`QT_DEMO_TRACE_INPUT` now stamps `focus acquire <reason> ok=… focus=… at=<epoch ms>`, the widget
+that received the press, every `WM_SETFOCUS`/`WM_KILLFOCUS`/`WM_ACTIVATE`/`WM_ERASEBKGND` (the
+last with its clip rectangle), per-widget focus and paint events, and `gl init #n`.
+
+What the trace says, across click bursts on an attached window:
+
+| observation                                   | value                                  |
+| --------------------------------------------- | -------------------------------------- |
+| `WM_SETFOCUS` / `WM_KILLFOCUS` during clicks   | 0 / 0 (one `WM_SETFOCUS` at attach)    |
+| `WM_ERASEBKGND` during clicks                  | 0 (three at attach, all `0,0 1563x543`) |
+| `gl init`                                      | 1 — the GL context is never rebuilt    |
+| `focus acquire` per click, before → after      | 8 → 2                                  |
+| `WM_CHAR` for a typed `abcde`                  | 5, values 97…101 — typing still works   |
+
+So the retries were doing nothing observable: `SetFocus` on the already-focused HWND produces no
+focus transition, the window never loses focus between clicks, and no paint can be attributed to
+them. Two things did fall out of the trace, both worth having:
+
+* A press reaches the app-wide filter **twice** — once for Qt's internal `QWidgetWindow` and once
+  for the receiving widget — which doubled everything the filter did per click. The reason string
+  now carries the class name, so the duplicate is visible instead of being mistaken for two events.
+* The retries are not removed, they are made conditional: `NativeEmbedding::hasKeyboardFocus()`
+  asks `GetFocus()` whether the pane still holds focus, and the 60/200 ms retries only run when it
+  does not (the 500 ms one is gone). Measured on a normal click burst: zero retries fire. The
+  protection against Chromium reclaiming focus on shell activation is kept for the case that
+  actually needs it.
+
+What a click *does* repaint, in the same build, is ordinary widget work: the text input row
+`41,306 1158x33`, the top card row `41,128 1158x211` when the counter changes, and the caret
+`45,314 10x19`. The one big repaint that is not ordinary is a single `0,0 1250x434` on the *first*
+click after attach and never again — left recorded here rather than guessed at, because it does
+not repeat and therefore is not the reported symptom.
+
 ## 7. Answer to the final engineering question (§19)
 
 **Yes — with conditions that are now measured rather than assumed.**

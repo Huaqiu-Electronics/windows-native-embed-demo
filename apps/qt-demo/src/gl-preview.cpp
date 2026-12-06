@@ -2,6 +2,8 @@
 
 #include "gl-preview.h"
 
+#include "control-channel.h"
+
 #include <QDateTime>
 #include <QOpenGLShaderProgram>
 #include <QTimer>
@@ -83,6 +85,15 @@ void GlPreview::reportError(const QString& message) {
 }
 
 void GlPreview::initializeGL() {
+  // A context is created once and then reused; a second "gl init" line means the
+  // widget's surface was destroyed and rebuilt, which is a different defect from a
+  // repaint and has to be readable from the log alone.
+  if (qEnvironmentVariableIsSet("QT_DEMO_TRACE_INPUT")) {
+    ControlChannel::logDiagnostic(
+        QStringLiteral("gl init #%1 at=%2")
+            .arg(++initCount_)
+            .arg(QDateTime::currentMSecsSinceEpoch()));
+  }
   // QOpenGLFunctions::initializeOpenGLFunctions() returns void; a context that is
   // not usable shows up as null GL strings below, not as a return value.
   initializeOpenGLFunctions();

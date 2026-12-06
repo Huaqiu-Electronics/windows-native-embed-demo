@@ -674,24 +674,53 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
   const bool pressed = event->type() == QEvent::MouseButtonPress ||
                        event->type() == QEvent::MouseButtonDblClick;
   if (pressed && isEmbedded()) {
-    takeKeyboardFocus();
-    for (const int delayMs : {60, 200, 500}) {
-      QTimer::singleShot(delayMs, this, [this]() {
-        if (isEmbedded()) {
-          takeKeyboardFocus();
+    takeKeyboardFocus(QStringLiteral("press:%1").arg(watched->metaObject()->className()));
+    // Chromium reclaims focus when the shell is activated, and that was the reason
+    // for retrying: the SetFocus below can lose the race against it. It is only a
+    // race, though. Once the pane holds focus, re-acquiring it is a pair of
+    // AttachThreadInput/SetFocus calls that change nothing -- measured: the window
+    // logs no WM_SETFOCUS/WM_KILLFOCUS at all across a burst of clicks, so focus is
+    // never actually lost. Retry only while focus is somewhere else.
+    for (const int delayMs : {60, 200}) {
+      QTimer::singleShot(delayMs, this, [this, delayMs]() {
+        if (isEmbedded() && !embedding_->hasKeyboardFocus()) {
+          takeKeyboardFocus(QStringLiteral("retry+%1").arg(delayMs));
         }
       });
+    }
+  }
+  // Focus moves between widgets inside the pane (the text input takes it on a
+  // click, the counter button on another) and each move repaints that widget. On
+  // an own-DC window a widget repaint is not free: it swaps the surface. Tracing
+  // both halves is what separates "focus churn caused this" from "the compositor
+  // did".
+  if (qEnvironmentVariableIsSet("QT_DEMO_TRACE_INPUT") &&
+      (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut ||
+       event->type() == QEvent::Paint)) {
+    const QString name = watched->objectName();
+    if (!name.isEmpty()) {
+      ControlChannel::logDiagnostic(
+          QStringLiteral("%1 %2 at=%3")
+              .arg(event->type() == QEvent::FocusIn     ? QStringLiteral("widget-focus-in")
+                   : event->type() == QEvent::FocusOut  ? QStringLiteral("widget-focus-out")
+                                                        : QStringLiteral("widget-paint"))
+              .arg(name)
+              .arg(QDateTime::currentMSecsSinceEpoch()));
     }
   }
   return QMainWindow::eventFilter(watched, event);
 }
 
-void MainWindow::takeKeyboardFocus() {
+void MainWindow::takeKeyboardFocus(const QString& reason) {
   QString detail;
-  if (!embedding_->ensureKeyboardFocus(&detail) &&
-      qEnvironmentVariableIsSet("QT_DEMO_TRACE_INPUT")) {
+  const bool ok = embedding_->ensureKeyboardFocus(&detail);
+  if (qEnvironmentVariableIsSet("QT_DEMO_TRACE_INPUT")) {
     ControlChannel::logDiagnostic(
-        QStringLiteral("keyboard focus not acquired (%1)").arg(detail));
+        QStringLiteral("focus acquire %1 ok=%2 %3 at=%4")
+            .arg(reason)
+            .arg(ok ? 1 : 0)
+            .arg(detail)
+            .arg(QDateTime::currentMSecsSinceEpoch()));
   }
 }
 
@@ -864,19 +893,43 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message,
     // it does not consider itself the active window".
     if (msg != nullptr && qEnvironmentVariableIsSet("QT_DEMO_TRACE_INPUT")) {
       switch (msg->message) {
+        // WM_ERASEBKGND is the one message that can put a blank frame on screen
+        // before the widgets are drawn: Qt answers it by filling the exposed
+        // rectangle with the window brush. In a backing-store window that fill
+        // lands in the store and is never seen; this window is own-DC, so it goes
+        // straight to the surface. Logging the rectangle says whether a repaint
+        // erases the whole client area or only the part that is about to be drawn.
+        case WM_ERASEBKGND: {
+          RECT box{};
+          const HDC dc = reinterpret_cast<HDC>(msg->wParam);
+          QString rect = QStringLiteral("?");
+          if (dc != nullptr && GetClipBox(dc, &box) != ERROR) {
+            rect = QStringLiteral("%1,%2 %3x%4")
+                       .arg(box.left)
+                       .arg(box.top)
+                       .arg(box.right - box.left)
+                       .arg(box.bottom - box.top);
+          }
+          ControlChannel::logDiagnostic(
+              QStringLiteral("win32 msg=WM_ERASEBKGND rect=%1 at=%2")
+                  .arg(rect)
+                  .arg(QDateTime::currentMSecsSinceEpoch()));
+          break;
+        }
         case WM_SETFOCUS:
         case WM_KILLFOCUS:
         case WM_ACTIVATE:
         case WM_KEYDOWN:
         case WM_CHAR:
           ControlChannel::logDiagnostic(
-              QStringLiteral("win32 msg=%1 wParam=%2")
+              QStringLiteral("win32 msg=%1 wParam=%2 at=%3")
                   .arg(msg->message == WM_SETFOCUS ? "WM_SETFOCUS"
                        : msg->message == WM_KILLFOCUS ? "WM_KILLFOCUS"
                        : msg->message == WM_ACTIVATE ? "WM_ACTIVATE"
                        : msg->message == WM_KEYDOWN ? "WM_KEYDOWN"
                                                      : "WM_CHAR")
-                  .arg(static_cast<qulonglong>(msg->wParam)));
+                  .arg(static_cast<qulonglong>(msg->wParam))
+                  .arg(QDateTime::currentMSecsSinceEpoch()));
           break;
         default:
           break;

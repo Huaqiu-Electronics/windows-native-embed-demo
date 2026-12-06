@@ -1,4 +1,7 @@
 {
+  "method": "Chromium --force-device-scale-factor for the renderer, real per-monitor DPI for the host window; native size follows the renderer ratio",
+  "generatedAt": "2026-12-07T01:35:21.4751293+08:00",
+  "limitation": "Single physical display; a real per-monitor transition (moving the window between two differently scaled screens) is not reproducible here.",
   "results": [
     {
       "scale": 1.0,
@@ -52,8 +55,5 @@
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-200.png"
     }
-  ],
-  "method": "Chromium --force-device-scale-factor for the renderer, real per-monitor DPI for the host window; native size follows the renderer ratio",
-  "generatedAt": "2026-12-06T03:18:15.0309814+08:00",
-  "limitation": "Single physical display; a real per-monitor transition (moving the window between two differently scaled screens) is not reproducible here."
+  ]
 }

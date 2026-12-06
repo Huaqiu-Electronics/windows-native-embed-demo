@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-06T03:17:07.8833799+08:00",
+  "generatedAt": "2026-12-07T01:34:19.4089860+08:00",
   "checks": [
     {
       "name": "shell window is foreground before input",
       "ok": true,
       "detail": {
-        "foreground": "0x1A148E"
+        "foreground": "0xBB0A08"
       }
     },
     {
@@ -19,7 +19,7 @@
       "name": "the Qt counter reacted to the click",
       "ok": true,
       "detail": {
-        "log": "[03:17:20] [info] [qt] [qt-demo] counter 1 (button clicked)"
+        "log": "[01:34:31] [info] [qt] [qt-demo] counter 1 (button clicked)"
       }
     },
     {

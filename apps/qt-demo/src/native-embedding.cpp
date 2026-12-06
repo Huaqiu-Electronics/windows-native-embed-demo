@@ -141,6 +141,16 @@ void NativeEmbedding::ensureImeContext() {
   }
 }
 
+bool NativeEmbedding::hasKeyboardFocus() const {
+  if (!attached_ || window_ == nullptr) {
+    return false;
+  }
+  const HWND child = reinterpret_cast<HWND>(windowHandle());
+  // GetFocus() is per input queue, so it answers this question only because the Qt
+  // process joined the host's queue in ensureKeyboardFocus.
+  return child != nullptr && ::IsWindow(child) && ::GetFocus() == child;
+}
+
 bool NativeEmbedding::ensureKeyboardFocus(QString* detail) {  if (!attached_ || window_ == nullptr) {
     return false;
   }

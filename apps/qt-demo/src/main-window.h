@@ -63,7 +63,7 @@ class MainWindow : public QMainWindow {
  private:
   void traceGeometry(const char* what);
   void traceWidgets();
-  void takeKeyboardFocus();
+  void takeKeyboardFocus(const QString& reason);
   void repaintAll();
   void buildUi();
   void applyTheme();

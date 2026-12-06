@@ -44,6 +44,7 @@ class GlPreview : public QOpenGLWidget, protected QOpenGLFunctions {
   QTimer* timer_ = nullptr;
   QOpenGLShaderProgram* program_ = nullptr;
   quint64 frames_ = 0;
+  int initCount_ = 0;
   qint64 startedAt_ = 0;
   QString vendor_;
   QString renderer_;

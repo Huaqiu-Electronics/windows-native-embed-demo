@@ -32,6 +32,8 @@ class NativeEmbedding {
   // queue, so a child living in another process cannot take it by itself; the two
   // queues have to be joined for the duration of the SetFocus call.
   bool ensureKeyboardFocus(QString* detail = nullptr);
+  // True while the embedded HWND is the focused window of the joined input queue.
+  bool hasKeyboardFocus() const;
 
   // The desktop IME has no input context for a foreign child window, so it eats the
   // keystrokes as composing text that is never committed. Give it one of its own.
