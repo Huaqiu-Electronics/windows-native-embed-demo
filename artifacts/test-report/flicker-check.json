@@ -1,0 +1,97 @@
+{
+  "generatedAt": "2026-12-07T03:06:25.6022699+08:00",
+  "checks": [
+    {
+      "name": "shell window is foreground before recording",
+      "ok": true,
+      "detail": {
+        "foreground": "0x180D72"
+      }
+    },
+    {
+      "name": "idle pane shows no blank frame",
+      "ok": true,
+      "detail": {
+        "frames": 299,
+        "blank": 0,
+        "min": 29.55,
+        "median": 29.56,
+        "threshold": 20.0,
+        "video": "idle.mkv"
+      }
+    },
+    {
+      "name": "clicks on the Qt button show no blank frame",
+      "ok": true,
+      "detail": {
+        "frames": 337,
+        "blank": 0,
+        "min": 29.51,
+        "median": 29.59,
+        "threshold": 20.0,
+        "video": "clicks.mkv"
+      }
+    },
+    {
+      "name": "typing in the Qt field shows no blank frame",
+      "ok": true,
+      "detail": {
+        "frames": 359,
+        "blank": 0,
+        "min": 29.56,
+        "median": 41.89,
+        "threshold": 20.0,
+        "video": "typing.mkv"
+      }
+    },
+    {
+      "name": "the host frame carries WS_CLIPCHILDREN while attached",
+      "ok": true,
+      "detail": {
+        "className": "Chrome_WidgetWin_1",
+        "clipChild": true,
+        "style": "0x16C70000"
+      }
+    },
+    {
+      "name": "the host frame gets its own style back on detach",
+      "ok": true,
+      "detail": {
+        "clipChild": false,
+        "style": "0x14C70000"
+      }
+    }
+  ],
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0
+  },
+  "recordings": [
+    {
+      "frames": 299,
+      "blank": 0,
+      "min": 29.55,
+      "median": 29.56,
+      "threshold": 20.0,
+      "video": "idle.mkv"
+    },
+    {
+      "frames": 337,
+      "blank": 0,
+      "min": 29.51,
+      "median": 29.59,
+      "threshold": 20.0,
+      "video": "clicks.mkv"
+    },
+    {
+      "frames": 359,
+      "blank": 0,
+      "min": 29.56,
+      "median": 41.89,
+      "threshold": 20.0,
+      "video": "typing.mkv"
+    }
+  ],
+  "ffmpeg": "C:\\Users\\yihuo\\AppData\\Local\\JianyingPro\\Apps\\7.6.0.12636\\ffmpeg.exe"
+}

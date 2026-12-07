@@ -61,7 +61,7 @@ panel at 125 % scaling (120 DPI) and 165 Hz, Intel Iris Xe (ANGLE D3D11) selecte
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A | yes | `disabled_software` | `disabled_software` | `unavailable_software` | `disabled_software` | SwiftShader (software) | 12 ms |
 | B | yes | `disabled_software` | `enabled` | `enabled` | `enabled` | Intel Iris Xe, ANGLE D3D11 | 13 ms |
-| C | **inconsistent** — empty in 5 of 6 runs, full surface in 1 (§3.1) | `enabled` | `enabled` | `enabled` | `enabled` | Intel Iris Xe, ANGLE D3D11 | 15 ms |
+| C | yes, but only since the host-clipping fix (§3.1) — **inconsistent** before it: empty in 5 of 6 runs | `enabled` | `enabled` | `enabled` | `enabled` | Intel Iris Xe, ANGLE D3D11 | 15 ms |
 | D | **no** (workspace black) | `enabled` | `enabled` | `enabled` | `enabled` | Intel Iris Xe, ANGLE D3D11 | 13 ms |
 
 WebGL/WebGPU/OpenGL feature status: A `unavailable_software`, B `enabled_readback`,
@@ -131,6 +131,21 @@ It also explains why the earlier conclusion "the GPU presenter covers the child,
 precisely when this failure has not happened yet. The lesson is recorded in
 `docs/test-report.md` §6.11.
 
+**Update, 2026-12-07 — the race framing was a measurement artefact, not a property of mode C.**
+The same matrix, run against the build that installs `WS_CLIPCHILDREN` on the host chain
+(`docs/test-report.md` §6.16), now reports C `visible` in two consecutive `A,B,C,D` runs, the
+second one after a 30 s soak, with the same `meanLuma` as A and B (29.4); D is still `covered`
+(13.1). The mechanism is consistent with §6.16 and with the observation this section already
+made: without DirectComposition, C presents through the window DC, and the child keeps its last
+presented content as long as the page layer cannot paint the child rectangle — which is exactly
+what `WS_CLIPCHILDREN` on `Chrome_WidgetWin_1` enforces. "Sometimes loses the child, sometimes
+not" was the page layer winning a race against the child's paint; with the clip in place the race
+is off.
+
+C is still not a supported default, for a narrower and more honest reason than before: its pixels
+now depend on a window style that the shell has to install on a foreign Chromium window at attach
+and restore at detach. B gets the same pixels without that dependency.
+
 ### 3.2 Mode D
 
 DirectComposition covers the child completely: workspace black, marker count zero, hit test
@@ -155,10 +170,12 @@ rather than a curiosity.
 
 * **DirectComposition must stay off.** It is the one path that unconditionally wins against a
   child HWND, because the DWM composites its layer above ordinary z-order.
-* **GPU compositing must stay off as well, for a different reason.** It does not cover the
-  child, it drops its pixels — and, with an own-DC surface, it usually never presents them at
-  all. Mode C passes a screenshot test and fails a user; worse, it is a race, so it can also pass
-  for a whole soak and say nothing.
+* **GPU compositing stays off, but the argument changed after the host-clipping fix.** It used to
+  be "it drops the child's pixels, sometimes always". On the current build it presents — twice in
+  a row, soak included (§3.1) — but only because the shell now clips the child rectangle out of
+  every ancestor's paint. That is a window style installed on a foreign Chromium window and
+  restored on detach, so C remains a research profile rather than a default. Mode D, the path with
+  no switch at all, is still `covered` and is still the negative control.
 * **The GPU process does not have to be off.** `--disable-gpu-compositing` gives software page
   compositing while keeping hardware rasterisation, WebGL/WebGPU and hardware video decode.
   That is the useful middle ground: the shell's DOM is still composited on the CPU, but the

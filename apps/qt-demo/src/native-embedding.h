@@ -47,6 +47,7 @@ class NativeEmbedding {
 
  private:
   bool applyChildStyle(QString* error);
+  bool ensureHostClipsChildren(QString* error);
   void rejectStandalone();
   void watchHostVisibility();
 
@@ -54,6 +55,11 @@ class NativeEmbedding {
   quintptr host_ = 0;
   qintptr originalStyle_ = 0;
   qintptr originalExStyle_ = 0;
+  // Ancestors whose WS_CLIPCHILDREN bit this embedder added, with the style they
+  // had before, so detach() can put every one of them back.
+  quintptr clippedHandles_[8] = {};
+  qintptr clippedStyles_[8] = {};
+  int clippedCount_ = 0;
   Qt::WindowFlags originalFlags_;
   QRect originalGeometry_;
   bool attached_ = false;

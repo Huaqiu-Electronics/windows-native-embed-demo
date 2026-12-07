@@ -1,0 +1,470 @@
+{
+  "startedAt": "2026-12-06T19:09:10.467Z",
+  "finishedAt": "2026-12-06T19:09:49.315Z",
+  "durationMs": 38848,
+  "environment": {
+    "electron": "38.8.6",
+    "chrome": "140.0.7339.249",
+    "node": "22.22.0",
+    "platform": "win32",
+    "arch": "x64",
+    "osVersion": "10.0.26300",
+    "qtExecutable": "C:\\code\\windows-native-embed-demo\\apps\\qt-demo\\build\\bin\\qt-demo.exe",
+    "addon": "C:\\code\\windows-native-embed-demo\\packages\\win32-host\\build\\Release\\win32_host.node",
+    "screens": [
+      {
+        "scaleFactor": 1.25,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 1536,
+          "height": 864
+        }
+      }
+    ]
+  },
+  "summary": {
+    "total": 17,
+    "passed": 17,
+    "failed": 0
+  },
+  "steps": [
+    {
+      "id": "AC-01",
+      "criterion": "AC-01",
+      "title": "Electron starts independently",
+      "ok": true,
+      "detail": {
+        "electron": "38.8.6",
+        "chrome": "140.0.7339.249",
+        "node": "22.22.0",
+        "windowHwnd": "0x2B0A66",
+        "windowBounds": {
+          "x": 128,
+          "y": 0,
+          "width": 1280,
+          "height": 816
+        },
+        "hostHwnd": null
+      },
+      "screenshot": "artifacts\\screenshots\\01-electron-home.png"
+    },
+    {
+      "id": "AC-02",
+      "criterion": "AC-02",
+      "title": "Qt starts as a separate process",
+      "ok": true,
+      "detail": {
+        "state": "READY",
+        "pid": 11744,
+        "qtHwnd": "0x001a08f8",
+        "startedFromElectron": true
+      },
+      "screenshot": "artifacts\\screenshots\\02-qt-standalone-from-shell.png"
+    },
+    {
+      "id": "AC-03",
+      "criterion": "AC-03",
+      "title": "Qt runs standalone (own top-level window)",
+      "ok": true,
+      "detail": {
+        "describe": {
+          "hwnd": "0x1A08F8",
+          "alive": true,
+          "className": "Qt683QWindowOwnDCIcon",
+          "title": "Qt Demo Application",
+          "parentHwnd": "0x0",
+          "ownerHwnd": "0x0",
+          "pid": 11744,
+          "visible": true,
+          "enabled": true,
+          "awareness": "per-monitor-v2",
+          "dpi": 120,
+          "style": "0x96CF0000",
+          "exStyle": "0x00000100",
+          "windowRect": {
+            "x": 0,
+            "y": 0,
+            "width": 1368,
+            "height": 997
+          },
+          "clientRect": {
+            "x": 0,
+            "y": 0,
+            "width": 1350,
+            "height": 950
+          }
+        },
+        "note": "parentHwnd 0x0 == no parent, i.e. an ordinary top-level application window"
+      }
+    },
+    {
+      "id": "AC-04",
+      "criterion": "AC-04 / AC-05",
+      "title": "Qt embedded in the workspace with GetParent verified",
+      "ok": true,
+      "detail": {
+        "state": "ATTACHED",
+        "hostHwnd": "0x80116",
+        "childHwnd": "0x001a08f8",
+        "verification": {
+          "hostHwnd": "0x80116",
+          "childHwnd": "0x1A08F8",
+          "hostAlive": true,
+          "childAlive": true,
+          "parentHwnd": "0x80116",
+          "isChildOfHost": true,
+          "isTopLevel": false,
+          "windowRect": {
+            "x": 179,
+            "y": 180,
+            "width": 1563,
+            "height": 594
+          },
+          "awareness": "per-monitor-v2",
+          "dpi": 120,
+          "className": "Qt683QWindowOwnDCIcon",
+          "visible": true
+        }
+      },
+      "screenshot": "artifacts\\screenshots\\03-qt-embedded.png"
+    },
+    {
+      "id": "AC-06",
+      "criterion": "AC-06",
+      "title": "Resizing Electron resizes the embedded Qt window",
+      "ok": true,
+      "detail": {
+        "beforeClient": {
+          "width": 1563,
+          "height": 543
+        },
+        "afterHostClient": {
+          "width": 1288,
+          "height": 359
+        },
+        "afterChildClient": {
+          "width": 1288,
+          "height": 359
+        },
+        "windowBounds": {
+          "x": 128,
+          "y": 0,
+          "width": 1060,
+          "height": 700
+        }
+      },
+      "screenshot": "artifacts\\screenshots\\04-qt-embedded-resized.png"
+    },
+    {
+      "id": "AC-07",
+      "criterion": "AC-07",
+      "title": "Switching tabs hides Qt without terminating it",
+      "ok": true,
+      "detail": {
+        "hostVisible": false,
+        "processStillRunning": true,
+        "state": "ATTACHED",
+        "qtWindowVisible": false
+      },
+      "screenshot": "artifacts\\screenshots\\05-tab-switch-other.png"
+    },
+    {
+      "id": "AC-08",
+      "criterion": "AC-08",
+      "title": "Returning to the Qt tab restores visibility",
+      "ok": true,
+      "detail": {
+        "hostVisible": true
+      },
+      "screenshot": "artifacts\\screenshots\\06-tab-switch-back.png"
+    },
+    {
+      "id": "AC-09",
+      "criterion": "AC-09 / AC-10",
+      "title": "Focus and input reach the embedded Qt window",
+      "ok": true,
+      "detail": {
+        "focus": {
+          "focused": true,
+          "message": "focus moved to 0x1A08F8"
+        },
+        "expectedTarget": "0x001a08f8",
+        "lastQtEvent": "pong",
+        "hitTest": {
+          "hwnd": "0x1A08F8",
+          "className": "Qt683QWindowOwnDCIcon",
+          "isHost": false,
+          "isChild": true,
+          "childHwnd": "0x1A08F8"
+        },
+        "note": "Hit test proves routing only; actual clicks and keys are exercised interactively (see docs/test-report.md)."
+      },
+      "screenshot": "artifacts\\screenshots\\13-input-routing.png"
+    },
+    {
+      "id": "AC-18",
+      "criterion": "AC-18",
+      "title": "Invalid native input reports a meaningful error",
+      "ok": true,
+      "detail": {
+        "hostHwnd": "0x80116",
+        "errorMessage": "resize: unknown or destroyed host 0xDEADBEEF"
+      }
+    },
+    {
+      "id": "AC-11",
+      "criterion": "AC-11",
+      "title": "Detach returns Qt to a standalone top-level window",
+      "ok": true,
+      "detail": {
+        "state": "READY",
+        "verification": {
+          "hostHwnd": "0x80116",
+          "childHwnd": "0x1A08F8",
+          "hostAlive": true,
+          "childAlive": true,
+          "parentHwnd": "0x0",
+          "isChildOfHost": false,
+          "isTopLevel": true,
+          "windowRect": {
+            "x": 0,
+            "y": 0,
+            "width": 1368,
+            "height": 997
+          },
+          "awareness": "per-monitor-v2",
+          "dpi": 120,
+          "className": "Qt683QWindowOwnDCIcon",
+          "visible": true
+        },
+        "shellScreenshot": "artifacts\\screenshots\\07-qt-detached-shell.png"
+      },
+      "screenshot": "artifacts\\screenshots\\07-qt-detached.png"
+    },
+    {
+      "id": "AC-12",
+      "criterion": "AC-12",
+      "title": "Qt can be reattached after detachment",
+      "ok": true,
+      "detail": {
+        "state": "ATTACHED",
+        "verification": {
+          "hostHwnd": "0x80116",
+          "childHwnd": "0x1A08F8",
+          "hostAlive": true,
+          "childAlive": true,
+          "parentHwnd": "0x80116",
+          "isChildOfHost": true,
+          "isTopLevel": false,
+          "windowRect": {
+            "x": 179,
+            "y": 180,
+            "width": 1288,
+            "height": 410
+          },
+          "awareness": "per-monitor-v2",
+          "dpi": 120,
+          "className": "Qt683QWindowOwnDCIcon",
+          "visible": true
+        }
+      },
+      "screenshot": "artifacts\\screenshots\\08-qt-reattached.png"
+    },
+    {
+      "id": "AC-16",
+      "criterion": "AC-16 / AC-17",
+      "title": "DPI context is reported for both processes",
+      "ok": true,
+      "detail": {
+        "hostDpi": 120,
+        "hostScaleFactor": 1.25,
+        "rendererDevicePixelRatio": 1.25,
+        "dprMatchesHost": true,
+        "hostAwareness": "per-monitor-aware",
+        "qtAwareness": "per-monitor-v2",
+        "screens": [
+          {
+            "id": 2366536994,
+            "scaleFactor": 1.25,
+            "bounds": {
+              "x": 0,
+              "y": 0,
+              "width": 1536,
+              "height": 864
+            },
+            "size": {
+              "width": 1536,
+              "height": 864
+            }
+          }
+        ],
+        "note": "Scale factors above 1.00 are only exercised when a monitor uses that scaling."
+      }
+    },
+    {
+      "id": "AC-19",
+      "criterion": "AC-19",
+      "title": "Qt modal dialog stays a real owned top-level window",
+      "ok": true,
+      "detail": {
+        "dialogHwnd": "0x000e067a",
+        "ownerHwnd": "0x002b0a66",
+        "ownerReport": {
+          "hwnd": "0x2B0A66",
+          "alive": true,
+          "className": "Chrome_WidgetWin_1",
+          "title": "Native Embed Demo",
+          "parentHwnd": "0x0",
+          "ownerHwnd": "0x0",
+          "pid": 31864,
+          "visible": true,
+          "enabled": true,
+          "awareness": "per-monitor-aware",
+          "dpi": 120,
+          "style": "0x16C70000",
+          "exStyle": "0x00000100",
+          "windowRect": {
+            "x": 160,
+            "y": 0,
+            "width": 1325,
+            "height": 875
+          },
+          "clientRect": {
+            "x": 0,
+            "y": 0,
+            "width": 1325,
+            "height": 875
+          }
+        },
+        "mainQtHwnd": "0x001a08f8",
+        "ownerIsEmbeddedWindow": false,
+        "ownerIsElectronWindow": true,
+        "isPopup": true,
+        "isChild": false,
+        "expectedOwner": "a live top-level window: the Electron shell window once the Qt window is a child of the host, the Qt window itself when standalone",
+        "describe": {
+          "hwnd": "0xE067A",
+          "alive": true,
+          "className": "Qt683QWindowIcon",
+          "title": "Qt Modal Dialog - Qt Demo Application",
+          "parentHwnd": "0x2B0A66",
+          "ownerHwnd": "0x2B0A66",
+          "pid": 11744,
+          "visible": true,
+          "enabled": true,
+          "awareness": "per-monitor-v2",
+          "dpi": 120,
+          "style": "0x96CC0000",
+          "exStyle": "0x00000100",
+          "windowRect": {
+            "x": 539,
+            "y": 236,
+            "width": 543,
+            "height": 297
+          },
+          "clientRect": {
+            "x": 0,
+            "y": 0,
+            "width": 525,
+            "height": 250
+          }
+        },
+        "closed": true,
+        "note": "The dialog is intentionally not reparented into the workspace: Windows modal dialogs must remain top-level to own their parent correctly."
+      },
+      "screenshot": "artifacts\\screenshots\\12-qt-modal-dialog.png"
+    },
+    {
+      "id": "AC-14",
+      "criterion": "AC-14",
+      "title": "Unexpected Qt termination does not crash Electron",
+      "ok": true,
+      "detail": {
+        "pidBefore": 11744,
+        "state": "EXITED",
+        "qtHwnd": null,
+        "electronAlive": true
+      },
+      "screenshot": "artifacts\\screenshots\\09-after-qt-killed.png"
+    },
+    {
+      "id": "AC-13",
+      "criterion": "AC-13",
+      "title": "Qt can be restarted after termination",
+      "ok": true,
+      "detail": {
+        "state": "ATTACHED",
+        "pid": 33744
+      },
+      "screenshot": "artifacts\\screenshots\\10-restarted-and-reattached.png"
+    },
+    {
+      "id": "AC-15",
+      "criterion": "AC-15",
+      "title": "Electron shutdown leaves no orphaned Qt process",
+      "ok": true,
+      "detail": {
+        "orphanCount": 0,
+        "pids": [],
+        "policy": "terminate (default); DEMO_SHUTDOWN_POLICY=detach is also supported"
+      },
+      "error": null,
+      "source": "scripts/test.ps1"
+    },
+    {
+      "id": "AC-09",
+      "criterion": "AC-09",
+      "title": "Real mouse click and real keystrokes reach the embedded Qt widgets",
+      "ok": true,
+      "detail": {
+        "generatedAt": "2026-12-07T03:09:53.3424319+08:00",
+        "checks": [
+          {
+            "name": "shell window is foreground before input",
+            "ok": true,
+            "detail": {
+              "foreground": "0x140A58"
+            }
+          },
+          {
+            "name": "the click point belongs to the embedded Qt window",
+            "ok": true,
+            "detail": {
+              "className": "Qt683QWindowOwnDCIcon"
+            }
+          },
+          {
+            "name": "the Qt counter reacted to the click",
+            "ok": true,
+            "detail": {
+              "log": "[03:10:05] [info] [qt] [qt-demo] counter 1 (button clicked)"
+            }
+          },
+          {
+            "name": "keyboard focus moved into the embedded Qt window",
+            "ok": true,
+            "detail": {
+              "focusClassName": "Qt683QWindowOwnDCIcon"
+            }
+          },
+          {
+            "name": "the Qt text field received the keystrokes",
+            "ok": true,
+            "detail": {
+              "expectedLength": 5,
+              "observedLength": 5
+            }
+          }
+        ],
+        "summary": {
+          "total": 5,
+          "passed": 5,
+          "failed": 0
+        }
+      },
+      "error": null,
+      "source": "scripts/input-check.ps1"
+    }
+  ]
+}

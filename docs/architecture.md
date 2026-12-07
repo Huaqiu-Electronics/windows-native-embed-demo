@@ -71,10 +71,16 @@ its flags change, and it keeps a frame model that would immediately move the win
 4. `SetParent(child, host)`.
 5. `setGeometry(0, 0, w, h)` so Qt's own model is anchored at the host client origin, then
    `SetWindowPos(..., SWP_FRAMECHANGED)` to make Windows recompute the frame.
-6. `show()`, `InvalidateRect`, `UpdateWindow`, force a full repaint.
-7. Create an IME context for the child if it has none (§7); otherwise a Chinese IME feeds
+6. Add `WS_CLIPCHILDREN` to the host *and to every ancestor above it* that lacks it
+   (`ensureHostClipsChildren()`), remembering their styles. A child HWND has no surface of its own;
+   it draws into the surface of the window that is being composed, so any frame the host commits
+   paints over the child's rectangle until the child repaints — one blank frame per commit, which
+   is what "the pane blinks on every click" looked like from outside (report §6.16). The host
+   already carries the flag; Chromium's frame window does not. Both are restored on detach.
+7. `show()`, `InvalidateRect`, `UpdateWindow`, force a full repaint.
+8. Create an IME context for the child if it has none (§7); otherwise a Chinese IME feeds
    `VK_PROCESSKEY` into a context that belongs to no window and keystrokes vanish.
-8. Verify `GetParent(child) == host`; on any failure run `rejectStandalone()` so the app never
+9. Verify `GetParent(child) == host`; on any failure run `rejectStandalone()` so the app never
    stays half-modified.
 
 Before step 1 can even happen the shell has to know where the workspace *is*. On a cold start

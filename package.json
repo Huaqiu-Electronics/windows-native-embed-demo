@@ -17,6 +17,7 @@
     "package": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1",
     "test": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1",
     "input-check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/input-check.ps1",
+    "flicker-check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/flicker-check.ps1",
     "gpu-matrix": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/gpu-matrix.ps1",
     "presentation-check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/presentation-check.ps1",
     "gl-coexist": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/gl-coexist.ps1",

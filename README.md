@@ -64,6 +64,7 @@ native addon are usable.
 | `pnpm gpu-matrix` | run the four compositor profiles and measure visibility, GPU features, WebGL and raster timings — twice per profile, the second time after a 30 s soak (`-SoakSeconds`) |
 | `pnpm presentation-check` | minimize / occlude / switch tabs / resize the shell and judge the workspace pixels after each transition (`-Mode A\|B`) |
 | `pnpm gl-coexist` | sample the Qt GL and DOM WebGL frame counters across the same transitions, proving both keep animating (`-Mode A\|B`) |
+| `pnpm flicker-check` | record the desktop at 60 fps while the pane is idle, clicked and typed into, and fail if any frame shows the pane blank (`-SkipVideo` for the window-style checks only) |
 | `pnpm package` | lay out a redistributable Qt runtime, then build `artifacts/packaged/win-unpacked` |
 | `pnpm package -- -SmokeTest` | additionally start the *packaged* exe, attach Qt, screenshot it (AC-20) |
 | `pnpm clean` | remove build output, dist bundles, artifacts |
@@ -183,6 +184,7 @@ ever produced. Both live in `NativeEmbedding::ensureKeyboardFocus()` /
 | `QT_DEMO_KEEP_FRAME` | `1` keeps the decorated frame while embedded (debugging only) |
 | `QT_DEMO_PAINT_MARKER` | `1` draws a magenta square in the Qt window so a screenshot can prove the pixels reached the screen |
 | `CDP_PORT` | debug port used by `scripts/input-check.ps1` and the CDP helper (default 9333) |
+| `FLICKER_FFMPEG` | ffmpeg used by `scripts/flicker-check.ps1` when it is not on `PATH` (the script also looks in the JianyingPro bundle) |
 | `ELECTRON_MIRROR` | `https://npmmirror.com/mirrors/electron/` for slow networks |
 
 ## Repository layout
@@ -191,7 +193,7 @@ ever produced. Both live in `NativeEmbedding::ensureKeyboardFocus()` /
 apps/electron-shell/    Electron main + preload + React renderer (esbuild bundles)
 apps/qt-demo/           Qt 6 Widgets demo application (CMake)
 packages/win32-host/    Node-API addon: host HWND, child registration, DPI/DIP conversion
-scripts/                build / dev / clean / doctor / test / input-check / package / capture / dpi
+scripts/                build / dev / clean / doctor / test / input-check / flicker-check / package / capture / dpi
 docs/                   this spec, architecture notes, acceptance report
 artifacts/              screenshots + machine-readable test reports (kept in git)
 ```

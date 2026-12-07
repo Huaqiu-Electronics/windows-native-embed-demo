@@ -61,6 +61,7 @@ pnpm dpi           # 100 / 125 / 150 / 200 % matrix
 pnpm gpu-matrix    # A/B/C/D compositor profiles: visibility, GPU features, benchmarks, 30 s soak
 pnpm presentation-check -- -Mode B   # minimize / occlusion / tab / resize, judged from pixels
 pnpm gl-coexist -- -Mode B           # Qt GL + DOM WebGL frame counters across the same transitions
+pnpm flicker-check                   # 60 fps recording of the pane: idle / clicked / typed into, no blank frames
 pnpm package -- -SmokeTest
 ```
 
@@ -440,10 +441,11 @@ profiles), so this is a capability trade, not a frame-rate cliff: what mode A gi
 WebGL/WebGPU/video decode entirely, and what B keeps is exactly those. Anyone who needs GPU
 *page* compositing as well has to leave the child-HWND model (owned window or shared texture).
 
-One smaller cost survives on the guest side: because the Qt window contains a `QOpenGLWidget`, the
-window is an own-DC surface, and every repaint swaps the whole surface. Idle, that is the 1 Hz
-clock — one blank frame per second in a 165 Hz screen grab (§6.14). Nothing repaints it on input
-any more.
+One smaller cost used to survive on the guest side: because the Qt window contains a
+`QOpenGLWidget`, the window is an own-DC surface, and every repaint swaps the whole surface.
+That was blamed for a blank frame per second in a screen grab, and §6.16 shows the blame was
+wrong — the blanks tracked the *host's* commits, not the guest's repaints, and clipping children
+in the host removes them. An idle 5 s recording now contains zero blank frames (§6.16).
 
 ### 5.5 The embedded window is invisible to Alt+Tab, by design
 
@@ -681,6 +683,16 @@ surface*, which is also the best argument for forcing a repaint after every tran
 
 ![Mode C after attach: no surface at all](../artifacts/screenshots/gpu-mode-C.png)
 
+**Correction, 2026-12-07.** The paragraph above dates from before §6.16. With `WS_CLIPCHILDREN`
+on the host chain, the page layer can no longer paint the child rectangle, so an own-DC surface
+keeps whatever it last presented even when the compositor never re-presents it: the full matrix
+now reports C `visible` twice in a row, the second time after a 30 s soak (`meanLuma` 29.4, the
+same as A and B), while D is still `covered` (13.1). So "C is a race" described the pre-fix
+build, where the page layer and the child's next paint raced for the same pixels. C is still not
+a supported profile — its visibility now depends on a style the shell installs on a foreign
+Chromium window at attach and restores at detach — but the failure mode here is a dependency, not
+a coin flip.
+
 ### 6.12 A dirty baseline produced a "clean" verdict
 
 The first version of the lifecycle check compared each post-transition screenshot with a
@@ -746,12 +758,10 @@ frame.
 Two things this does *not* fix, recorded here so they are not rediscovered as bugs:
 
 * The clock's 1 Hz repaint still swaps the whole surface, because the window is a single own-DC
-  surface while it contains a `QOpenGLWidget` (§6.11). A 165 Hz screen grab catches exactly one
-  blank frame per clock tick — one per second, not one per click. Remedy would be to take GL out
-  of the pane; both attempts (offscreen `QOpenGLContext` + FBO readback, and
-  `QOpenGLWindow` + `createWindowContainer`) painted the *reparented* window's raster surface
-  stale or not at all — the card layout comes back from before the GL card existed — so the GL
-  widget stays and the artifact stays.
+  surface while it contains a `QOpenGLWidget` (§6.11). This was written up as "a 165 Hz screen
+  grab catches exactly one blank frame per clock tick"; §6.16 shows that attribution was wrong —
+  see there. The remedy attempted here (take GL out of the pane) failed twice, so the GL widget
+  stays and the artifact stayed until the host learned to clip children.
 * `QT_DEMO_SLOW_PAINT`, added while chasing this, cannot be used as evidence: Qt flushes the
   backing store after `paintEvent` returns, so a slow paint does not widen the window in which a
   capture can see a half-drawn frame. It was removed again.
@@ -794,6 +804,78 @@ What a click *does* repaint, in the same build, is ordinary widget work: the tex
 `45,314 10x19`. The one big repaint that is not ordinary is a single `0,0 1250x434` on the *first*
 click after attach and never again — left recorded here rather than guessed at, because it does
 not repeat and therefore is not the reported symptom.
+
+### 6.16 The blank frames were real, and they were the host unpainting the child
+
+The two rounds above removed real work — a repaint storm and a pointless focus retry — but neither
+explained the pixels the user actually saw. The user then supplied a 60 fps OBS recording of the
+pane and two frames out of it: one fully rendered, one with the workspace empty and everything
+around it (event log, state line, tabs) unchanged. That ruled out re-layout and scrolling, and made
+the frames themselves the evidence to work from.
+
+Counting them: of 482 frames, **41 have the whole pane at a single colour**, and that colour is
+`rgb(10, 11, 16)` — which is the page's `--bg-inset #0b0d11` after the recording's colour
+conversion. A normal frame's dominant colour is `rgb(26, 30, 36)` (`#1B1E24`, the text field) at a
+47 % share with ~15 700 distinct colours; a blank frame's dominant colour covers **99.91 %** of the
+pane with ~156 colours left. So it is not a half-drawn Qt frame: for that frame **the whole Qt
+window is absent and the parent page shows through**. Blanks were sparse at idle and dense while
+typing fast (41 in 8 s, mostly 1–3 frames apart, exactly while the field grew from 96 to 107
+characters).
+
+Reproducing it needed the right instrument, and this is the part that had kept the bug alive:
+**screen BitBlt does not see it.** A BitBlt sampler reading the pane at ~54 Hz reported 0 dips in
+both an idle and a typing run, while Desktop Duplication (`ffmpeg -f lavfi -i ddagrab`, the same
+path OBS records through) reported them immediately. Every earlier "the pane no longer blanks"
+verdict in this document was measured with BitBlt and was therefore blind to exactly this defect.
+
+With the recording in place the scenarios separate cleanly. Same crop, same 60 fps, same build,
+"before" = `4c92335`/`e08c214`:
+
+| scenario (60 fps, pane crop)          | blank frames before | after |
+| ------------------------------------- | ------------------: | ----: |
+| idle                                  |         2–3 / 300   | 0 / 299 |
+| five real clicks on the "+" button    |          14 / 360   | 0 / 337 |
+| ten real keystrokes in the text field |           7 / 360   | 0 / 359 |
+| fifteen single-frame DOM commits      |           5 / 420   | 0 / 300 |
+| 60 Hz `requestAnimationFrame` in the page |       3 / 300   | 0 / 300 |
+| idle again after the stimuli          |           4 / 240   | 0 / 300 |
+
+The mechanism is a Windows fact that neither process can observe from the inside: **a child HWND
+has no surface of its own.** It paints into the surface of the window whose DC is being composed,
+and when the host commits a composed frame into that same surface, the child's rectangle is painted
+over. The child reappears on its next paint, which is milliseconds later, so a 60 fps capture sees
+exactly one blank frame. That also explains the trigger the user reported: in this shell every click
+and every keystroke appends a line to the event log, so every click and keystroke *is* a host
+commit — the blank count tracks commits, not Qt repaints. A 60 Hz GL card (§6.11) and a 60 Hz DOM
+animation change nothing, which is why the flicker never looked like a frame-rate problem.
+
+The fix is the flag Win32 has for this and Chromium does not set:
+**`WS_CLIPCHILDREN` on the host's window.** It makes the host's own painting skip child rectangles,
+so a commit stops covering the embedded window. `NativeEmbedding::ensureHostClipsChildren()` walks
+from the host HWND up the ancestor chain — continuing only while the current window is a child
+window, because `GetParent` on a top-level window returns its *owner* — and adds the bit wherever it
+is missing. In this shell the addon's own host window (`Win32HostDemo.NativeHostWindow`) already has
+it; the frame above it (`Chrome_WidgetWin_1`) does not, and that frame is where the commit lands:
+`style 0x14C70000 → 0x16C70000`. The previous style of every window it touched is recorded and
+restored on detach (verified in the run above: `0x16C70000` while attached, `0x14C70000` after
+detach), because the flag is a property of *their* window, not ours. `forceFullRepaint()` re-asserts
+it on attach, resize and host expose, since Chromium rewrites its styles in some transitions.
+
+One honest boundary: the flag only means something while the host paints through a DC. Under GPU
+*page* compositing the frame arrives as a swap chain and clipping does not apply — one more reason
+the demo runs mode B (§5.4, §6.11). On the documented configuration the blank frames are gone.
+
+The regression gate is `scripts/flicker-check.ps1` (`pnpm flicker-check`): it records the desktop at
+60 fps while the pane is idle, while the "+" button is clicked with the real mouse and while the
+text field is typed into with the real keyboard, measures the mean luma of the pane in every frame
+(`signalstats` `YAVG`) and counts the frames that collapse — the threshold is `min(20, 0.75 ×
+median)` so it does not depend on the theme's palette — then asserts the two window-style facts.
+6/6 in the run that produced the "after" column. It skips the recordings under `-SkipVideo` and
+looks for ffmpeg in `FLICKER_FFMPEG`, on `PATH`, or in the JianyingPro bundle.
+
+Two things it does not prove: that a *different* host (a page that animates continuously, a
+different Chromium version) stays clean — the gate measures this shell — and that GPU page
+compositing would behave, which it would not (§5.4).
 
 ## 7. Answer to the final engineering question (§19)
 

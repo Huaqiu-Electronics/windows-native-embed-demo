@@ -258,6 +258,13 @@ void NativeEmbedding::forceFullRepaint() {
   if (window_ == nullptr) {
     return;
   }
+  // Chromium rewrites its window styles in a few transitions (show, fullscreen),
+  // and a host that lost WS_CLIPCHILDREN brings the per-commit blink straight
+  // back. This runs on attach, resize and host expose, so it is a cheap place to
+  // notice and re-apply the flag.
+  if (attached_) {
+    ensureHostClipsChildren(nullptr);
+  }
   const auto markAll = [this]() {
     const QList<QWidget*> widgets = window_->findChildren<QWidget*>();
     for (QWidget* widget : widgets) {
@@ -281,6 +288,88 @@ void NativeEmbedding::forceFullRepaint() {
       markAll();
     });
   }
+}
+
+// A child HWND has no redirection surface of its own: its pixels live inside the
+// surface of the window that owns the DC being painted, so every frame that the
+// host commits into that surface is painted on top of the child. The child only
+// becomes visible again once Qt repaints, and on a 60 fps recording that reads as
+// the whole workspace going blank for exactly one frame. The blank frame is filled
+// with the page's own background colour, never with the Qt palette -- measured on
+// the demo shell: 41 of 482 frames had 99.9% of the pane at #0b0d11, the page's
+// --bg-inset, while the Qt window's own background is #14161A.
+//
+// It is reported as "the pane blinks when I click or type", and that is exactly
+// what it is: in this shell every click and keystroke appends a line to the event
+// log, so every click and keystroke is a host commit.
+//
+// WS_CLIPCHILDREN is the documented way out: it makes a window's own painting skip
+// child rectangles, so the commits stop covering the child. Chromium sets it on
+// the content window but not on the top-level frame, and a child HWND does not
+// inherit it, so the embedder has to walk the ancestor chain up to (and including)
+// the frame. Every bit added here is a bit on *their* window: the original styles
+// are recorded and restored on detach.
+bool NativeEmbedding::ensureHostClipsChildren(QString* error) {
+  const HWND host = reinterpret_cast<HWND>(host_);
+  if (host == nullptr || !::IsWindow(host)) {
+    if (error != nullptr) {
+      *error = QStringLiteral("host HWND is not a valid window");
+    }
+    return false;
+  }
+
+  HWND window = host;
+  for (int depth = 0; window != nullptr && depth < 8; ++depth) {
+    ::SetLastError(ERROR_SUCCESS);
+    const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_STYLE);
+    if (style == 0 && ::GetLastError() != ERROR_SUCCESS) {
+      if (error != nullptr) {
+        *error = QStringLiteral("GetWindowLongPtrW(%1 GWL_STYLE) failed")
+                     .arg(Hex(reinterpret_cast<qintptr>(window)));
+      }
+      return false;
+    }
+
+    if ((style & WS_CLIPCHILDREN) == 0) {
+      bool recorded = false;
+      for (int i = 0; i < clippedCount_; ++i) {
+        if (clippedHandles_[i] == reinterpret_cast<quintptr>(window)) {
+          recorded = true;
+          break;
+        }
+      }
+      if (!recorded && clippedCount_ < 8) {
+        clippedHandles_[clippedCount_] = reinterpret_cast<quintptr>(window);
+        clippedStyles_[clippedCount_] = style;
+        ++clippedCount_;
+      }
+      if (!SetStyleChecked(window, GWL_STYLE, style | WS_CLIPCHILDREN,
+                           "SetWindowLongPtrW(ancestor GWL_STYLE)", error)) {
+        return false;
+      }
+      const auto hexStyle = [](LONG_PTR value) {
+        return QString::number(static_cast<qlonglong>(value), 16)
+            .rightJustified(8, QLatin1Char('0'));
+      };
+      LogToStderr(QStringLiteral("host clip-children: %1 style 0x%2 -> 0x%3")
+                      .arg(Hex(reinterpret_cast<qintptr>(window)),
+                           hexStyle(style), hexStyle(style | WS_CLIPCHILDREN)));
+    }
+
+    // Only real ancestors count, and whether GetParent() means "parent" depends on
+    // what we are standing on: for a child window it is the parent, for a
+    // top-level window it is the *owner*. The chain therefore ends at the first
+    // window that is not a child, which is the frame we still have to clip.
+    if ((style & WS_CHILD) == 0) {
+      break;
+    }
+    const HWND parent = ::GetParent(window);
+    if (parent == nullptr || parent == ::GetDesktopWindow()) {
+      break;
+    }
+    window = parent;
+  }
+  return true;
 }
 
 bool NativeEmbedding::attach(quintptr hostHandle, QString* error) {
@@ -374,6 +463,16 @@ bool NativeEmbedding::attach(quintptr hostHandle, QString* error) {
 
   host_ = hostHandle;
   attached_ = true;
+
+  // Before the first repaint of the embedded window. A child HWND has no surface
+  // of its own -- it paints into the host's -- so as long as the host does not
+  // clip children, every frame the host commits paints over the child and the
+  // pane is blank until Qt paints again. That is the one-frame blink the workspace
+  // shows on every click and keystroke.
+  QString clipError;
+  if (!ensureHostClipsChildren(&clipError)) {
+    LogToStderr(QStringLiteral("host clip-children unavailable: %1").arg(clipError));
+  }
 
   // Show through Qt again so it treats the surface as new and paints the tree.
   window_->show();
@@ -479,6 +578,17 @@ bool NativeEmbedding::detach(QString* error) {
                      SWP_FRAMECHANGED);
 
   // 7. Report back with the real styles and parent, not with assumptions.
+  for (int i = 0; i < clippedCount_; ++i) {
+    const HWND clipped = reinterpret_cast<HWND>(clippedHandles_[i]);
+    if (clipped != nullptr && ::IsWindow(clipped)) {
+      ::SetWindowLongPtrW(clipped, GWL_STYLE, clippedStyles_[i]);
+    }
+  }
+  if (clippedCount_ > 0) {
+    LogToStderr(QStringLiteral("host clip-children released on %1 window(s)")
+                    .arg(clippedCount_));
+    clippedCount_ = 0;
+  }
   host_ = 0;
   visibilityTimer_->stop();
 
