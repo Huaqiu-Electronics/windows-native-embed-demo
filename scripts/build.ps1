@@ -13,9 +13,14 @@
 .PARAMETER SkipDeploy
     Skip windeployqt (the Qt DLLs are then expected to be on PATH).
 
+.PARAMETER QtDir
+    Path to the Qt kit to build apps/qt-demo against (Qt 6.5+ or Qt 5.15). When it
+    is omitted, the script looks for an installed kit itself.
+
 .EXAMPLE
     pnpm build
     pnpm build -- -SkipQt
+    pnpm build -- -QtDir D:\Qt\5.15.2\msvc2019_64
 #>
 param(
     [switch]$SkipQt,
@@ -63,28 +68,61 @@ function Import-VcVars {
     }
 }
 
-# Finds a Qt 6 msvc2022_64 installation.
+# Returns $null when the directory is not a usable Qt installation, otherwise its
+# normalised path and major version. Qt 5 and Qt 6 keep their CMake packages in
+# different folders, which is also how the two are told apart here.
+function Test-QtKit([string]$dir) {
+    if ([string]::IsNullOrWhiteSpace($dir)) { return $null }
+    $trimmed = $dir.TrimEnd('\')
+    if (Test-Path -LiteralPath (Join-Path $trimmed 'lib\cmake\Qt6\Qt6Config.cmake')) {
+        return [pscustomobject]@{ Path = $trimmed; Major = 6 }
+    }
+    if (Test-Path -LiteralPath (Join-Path $trimmed 'lib\cmake\Qt5\Qt5Config.cmake')) {
+        return [pscustomobject]@{ Path = $trimmed; Major = 5 }
+    }
+    return $null
+}
+
+# Finds a Qt installation to build apps/qt-demo against. Qt 6.5+ is preferred
+# (what the app is written for); Qt 5.15 is accepted so the demo also builds on
+# machines that only have Qt 5.15. The CMake side repeats the same preference.
 function Resolve-QtDir([string]$explicitDir) {
     if (-not [string]::IsNullOrWhiteSpace($explicitDir)) {
-        if (Test-Path -LiteralPath (Join-Path $explicitDir 'lib\cmake\Qt6\Qt6Config.cmake')) { return $explicitDir }
-        throw "QtDir '$explicitDir' does not contain lib\cmake\Qt6\Qt6Config.cmake"
-    }
-    foreach ($candidate in @($env:Qt6_DIR, $env:QTDIR)) {
-        if (-not [string]::IsNullOrWhiteSpace($candidate)) {
-            $trimmed = $candidate.TrimEnd('\')
-            if (Test-Path -LiteralPath (Join-Path $trimmed 'lib\cmake\Qt6\Qt6Config.cmake')) { return $trimmed }
+        $kit = Test-QtKit $explicitDir
+        if ($null -eq $kit) {
+            throw "QtDir '$explicitDir' contains neither lib\cmake\Qt6\Qt6Config.cmake nor lib\cmake\Qt5\Qt5Config.cmake"
         }
+        return $kit.Path
     }
-    $roots = Get-ChildItem -Path 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^6\.' } |
-        Sort-Object { [version]($_.Name) } -Descending
-    foreach ($versionDir in $roots) {
-        $kit = Join-Path $versionDir.FullName 'msvc2022_64'
-        if (Test-Path -LiteralPath (Join-Path $kit 'lib\cmake\Qt6\Qt6Config.cmake')) { return $kit }
-        $kit = Join-Path $versionDir.FullName 'msvc2019_64'
-        if (Test-Path -LiteralPath (Join-Path $kit 'lib\cmake\Qt6\Qt6Config.cmake')) { return $kit }
+    foreach ($candidate in @($env:Qt6_DIR, $env:QTDIR, $env:Qt5_DIR)) {
+        $kit = Test-QtKit $candidate
+        if ($null -ne $kit) { return $kit.Path }
     }
-    throw 'Qt 6 (msvc2022_64) was not found. Set Qt6_DIR, or pass -QtDir <path>, e.g. -QtDir C:\Qt\6.8.3\msvc2022_64'
+
+    $qtRoots = @(Get-PSDrive -PSProvider FileSystem |
+        ForEach-Object { Join-Path $_.Root 'Qt' } |
+        Where-Object { Test-Path -LiteralPath $_ })
+    $kits = foreach ($root in $qtRoots) {
+        Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^\d+\.\d+(\.\d+)?$' } |
+            ForEach-Object {
+                $version = [version]$_.Name
+                foreach ($kitName in @('msvc2022_64', 'msvc2019_64')) {
+                    $kit = Test-QtKit (Join-Path $_.FullName $kitName)
+                    if ($null -ne $kit) {
+                        [pscustomobject]@{ Path = $kit.Path; Major = $kit.Major; Version = $version }
+                    }
+                }
+            }
+    }
+
+    $selected = @(
+        @($kits | Where-Object { $_.Major -eq 6 -and $_.Version -ge [version]'6.5' } | Sort-Object Version -Descending) +
+        @($kits | Where-Object { $_.Major -eq 5 -and $_.Version -ge [version]'5.15' } | Sort-Object Version -Descending)
+    ) | Select-Object -First 1
+    if ($null -ne $selected) { return $selected.Path }
+
+    throw 'Qt was not found. Install Qt 6.5+ (msvc2022_64) or Qt 5.15 (msvc2019_64), set Qt6_DIR / Qt5_DIR / QTDIR, or pass -QtDir <path>, e.g. -QtDir D:\Qt\5.15.2\msvc2019_64'
 }
 
 function Invoke-External([string]$file, [string[]]$arguments, [string]$what) {

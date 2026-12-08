@@ -25,7 +25,7 @@
     Start the packaged app and verify the embedded window.
 
 .PARAMETER QtDir
-    Qt 6 msvc2022_64 kit to deploy from. Auto-detected when omitted.
+    Qt kit (Qt 6.5+ or Qt 5.15) to deploy from. Auto-detected when omitted.
 
 .EXAMPLE
     pnpm package
@@ -57,22 +57,34 @@ function Resolve-QtDir([string]$explicitDir) {
         if (Test-Path -LiteralPath (Join-Path $explicitDir 'bin\windeployqt.exe')) { return $explicitDir }
         throw "QtDir '$explicitDir' does not contain bin\windeployqt.exe"
     }
-    foreach ($candidate in @($env:Qt6_DIR, $env:QTDIR)) {
+    foreach ($candidate in @($env:Qt6_DIR, $env:Qt5_DIR, $env:QTDIR)) {
         if (-not [string]::IsNullOrWhiteSpace($candidate)) {
             $trimmed = $candidate.TrimEnd('\')
             if (Test-Path -LiteralPath (Join-Path $trimmed 'bin\windeployqt.exe')) { return $trimmed }
         }
     }
-    $versions = Get-ChildItem -Path 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^6\.' } |
-        Sort-Object { [version]($_.Name) } -Descending
-    foreach ($versionDir in $versions) {
-        foreach ($kitName in @('msvc2022_64', 'msvc2019_64')) {
-            $kit = Join-Path $versionDir.FullName $kitName
-            if (Test-Path -LiteralPath (Join-Path $kit 'bin\windeployqt.exe')) { return $kit }
-        }
+    $qtRoots = @(Get-PSDrive -PSProvider FileSystem |
+        ForEach-Object { Join-Path $_.Root 'Qt' } |
+        Where-Object { Test-Path -LiteralPath $_ })
+    $kits = foreach ($root in $qtRoots) {
+        Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^\d+\.\d+(\.\d+)?$' } |
+            ForEach-Object {
+                $version = [version]$_.Name
+                foreach ($kitName in @('msvc2022_64', 'msvc2019_64')) {
+                    $kit = Join-Path $_.FullName $kitName
+                    if (Test-Path -LiteralPath (Join-Path $kit 'bin\windeployqt.exe')) {
+                        [pscustomobject]@{ Path = $kit; Major = $version.Major; Version = $version }
+                    }
+                }
+            }
     }
-    throw 'Qt 6 (msvc2022_64) was not found. Set Qt6_DIR, or pass -QtDir <path>.'
+    $selected = @(
+        @($kits | Where-Object { $_.Major -eq 6 -and $_.Version -ge [version]'6.5' } | Sort-Object Version -Descending) +
+        @($kits | Where-Object { $_.Major -eq 5 -and $_.Version -ge [version]'5.15' } | Sort-Object Version -Descending)
+    ) | Select-Object -First 1
+    if ($null -ne $selected) { return $selected.Path }
+    throw 'Qt was not found. Install Qt 6.5+ (msvc2022_64) or Qt 5.15 (msvc2019_64), set Qt6_DIR / Qt5_DIR / QTDIR, or pass -QtDir <path>.'
 }
 
 $started = Get-Date

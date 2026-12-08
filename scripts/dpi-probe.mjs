@@ -64,21 +64,42 @@ const evaluate = async (expression) => {
 };
 
 const result = await evaluate(`
-  const tab = [...document.querySelectorAll('.tab')].find((b) => b.textContent.includes('Qt Workspace'));
+  const waitFor = async (probe, timeoutMs = 20000) => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const value = await probe();
+      if (value) { return value; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  };
+  // The DevTools port opens before React has rendered, so the tab has to be waited
+  // for: clicking a tab that does not exist yet leaves the Qt pane unmounted and the
+  // shell then refuses to attach ("the workspace has not been measured yet").
+  const tab = await waitFor(() =>
+    [...document.querySelectorAll('.tab')].find((b) => b.textContent.includes('Qt Workspace')));
   if (tab) { tab.click(); }
-  await new Promise((r) => setTimeout(r, 1500));
+  await waitFor(async () => {
+    const snapshot = await window.embedApi.getSnapshot();
+    return snapshot.workspace && snapshot.workspace.width > 0;
+  });
   const snapshot0 = await window.embedApi.getSnapshot();
   if (snapshot0.state === 'STOPPED' || snapshot0.state === 'EXITED') {
     await window.embedApi.launch();
     await new Promise((r) => setTimeout(r, 2500));
   }
-  const current = await window.embedApi.getSnapshot();
-  if (current.state !== 'ATTACHED') {
-    await window.embedApi.attach();
-    await new Promise((r) => setTimeout(r, 2000));
+  let s = await window.embedApi.getSnapshot();
+  for (let attempt = 0; attempt < 10 && s.state !== 'ATTACHED'; attempt++) {
+    if (s.state === 'STOPPED' || s.state === 'EXITED') {
+      await window.embedApi.launch().catch(() => {});
+    } else {
+      await window.embedApi.attach().catch(() => {});
+    }
+    await new Promise((r) => setTimeout(r, 700));
+    s = await window.embedApi.getSnapshot();
   }
   await new Promise((r) => setTimeout(r, 1200));
-  const s = await window.embedApi.getSnapshot();
+  s = await window.embedApi.getSnapshot();
   return JSON.stringify({
     requestedScreenScale: ${JSON.stringify(factor)},
     rendererDevicePixelRatio: s.devicePixelRatio,

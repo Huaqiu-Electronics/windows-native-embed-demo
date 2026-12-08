@@ -97,11 +97,17 @@ class InputTrace : public QObject {
   bool eventFilter(QObject* watched, QEvent* event) override {
     if (event->type() == QEvent::MouseButtonPress) {
       auto* mouse = static_cast<QMouseEvent*>(event);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+      const QPoint local = mouse->position().toPoint();
       const QPoint global = mouse->globalPosition().toPoint();
+#else
+      const QPoint local = mouse->pos();
+      const QPoint global = mouse->globalPos();
+#endif
       ControlChannel::logDiagnostic(
           QStringLiteral("input mouse press local=%1,%2 global=%3,%4 target=%5")
-              .arg(mouse->position().x())
-              .arg(mouse->position().y())
+              .arg(local.x())
+              .arg(local.y())
               .arg(global.x())
               .arg(global.y())
               .arg(watched != nullptr ? watched->metaObject()->className()
@@ -121,6 +127,14 @@ class InputTrace : public QObject {
 
 int main(int argc, char* argv[]) {
   ConfigureDpiAwareness();
+
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+  // Qt 6 always scales for high DPI; Qt 5 has to be told. Without this the process
+  // is PerMonitorV2-aware for Win32 but Qt keeps treating the screen as 96 DPI, so
+  // the UI is laid out at half size on a scaled display.
+  QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+  QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
+#endif
 
   QApplication application(argc, argv);
   QApplication::setApplicationName(QStringLiteral("qt-demo"));

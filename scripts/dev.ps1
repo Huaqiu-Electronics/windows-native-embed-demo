@@ -10,14 +10,18 @@
 .PARAMETER Autotest
     Run the scripted acceptance pass instead of the interactive UI.
 
+.PARAMETER QtDir
+    Path to the Qt kit passed through to build.ps1 (Qt 6.5+ or Qt 5.15).
+
 .EXAMPLE
     pnpm dev
     pnpm dev -- -Autotest
+    pnpm dev -- -QtDir D:\Qt\5.15.2\msvc2019_64
 #>
 param(
     [switch]$SkipBuild,
     [switch]$Autotest,
-    [switch]$QtDir = ''
+    [string]$QtDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
