@@ -54,34 +54,58 @@ Write-Check 'CMake' ($null -ne $cmake) ($(if ($cmake) { (& cmake --version | Sel
 $ninja = Get-Command ninja -ErrorAction SilentlyContinue
 
 # --------------------------------------------------------------------------- Qt
+# Qt 6.5+ is what the app targets; Qt 5.15 is also accepted. The CMake side and
+# scripts/build.ps1 repeat the same preference order.
 function Resolve-Qt([string]$explicitDir) {
     if (-not [string]::IsNullOrWhiteSpace($explicitDir)) {
-        if (Test-Path -LiteralPath (Join-Path $explicitDir 'lib\cmake\Qt6\Qt6Config.cmake')) { return $explicitDir }
+        if (Test-Path -LiteralPath (Join-Path $explicitDir 'lib\cmake\Qt6\Qt6Config.cmake')) { return $explicitDir.TrimEnd('\') }
+        if (Test-Path -LiteralPath (Join-Path $explicitDir 'lib\cmake\Qt5\Qt5Config.cmake')) { return $explicitDir.TrimEnd('\') }
         return ''
     }
-    foreach ($candidate in @($env:Qt6_DIR, $env:QTDIR)) {
+    foreach ($candidate in @($env:Qt6_DIR, $env:Qt5_DIR, $env:QTDIR)) {
         if (-not [string]::IsNullOrWhiteSpace($candidate)) {
             $trimmed = $candidate.TrimEnd('\')
             if (Test-Path -LiteralPath (Join-Path $trimmed 'lib\cmake\Qt6\Qt6Config.cmake')) { return $trimmed }
+            if (Test-Path -LiteralPath (Join-Path $trimmed 'lib\cmake\Qt5\Qt5Config.cmake')) { return $trimmed }
         }
     }
-    foreach ($versionDir in (Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^6\.' } | Sort-Object { [version]$_.Name } -Descending)) {
-        foreach ($kit in @('msvc2022_64', 'msvc2019_64')) {
-            $path = Join-Path $versionDir.FullName $kit
-            if (Test-Path -LiteralPath (Join-Path $path 'lib\cmake\Qt6\Qt6Config.cmake')) { return $path }
-        }
+    $qtRoots = @(Get-PSDrive -PSProvider FileSystem |
+        ForEach-Object { Join-Path $_.Root 'Qt' } |
+        Where-Object { Test-Path -LiteralPath $_ })
+    $kits = foreach ($root in $qtRoots) {
+        Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^\d+\.\d+(\.\d+)?$' } |
+            ForEach-Object {
+                $version = [version]$_.Name
+                foreach ($kit in @('msvc2022_64', 'msvc2019_64')) {
+                    $path = Join-Path $_.FullName $kit
+                    $isQt6 = Test-Path -LiteralPath (Join-Path $path 'lib\cmake\Qt6\Qt6Config.cmake')
+                    $isQt5 = Test-Path -LiteralPath (Join-Path $path 'lib\cmake\Qt5\Qt5Config.cmake')
+                    if ($isQt6 -or $isQt5) {
+                        [pscustomobject]@{ Path = $path; Major = $version.Major; Version = $version }
+                    }
+                }
+            }
     }
+    $selected = @(
+        @($kits | Where-Object { $_.Major -eq 6 -and $_.Version -ge [version]'6.5' } | Sort-Object Version -Descending) +
+        @($kits | Where-Object { $_.Major -eq 5 -and $_.Version -ge [version]'5.15' } | Sort-Object Version -Descending)
+    ) | Select-Object -First 1
+    if ($null -ne $selected) { return $selected.Path }
     return ''
 }
 
 $qt = Resolve-Qt $QtDir
-Write-Check 'Qt 6 (x64 MSVC kit)' (-not [string]::IsNullOrWhiteSpace($qt)) ($(if ($qt) { $qt } else { 'not found — set Qt6_DIR or pass -QtDir' })) -Fatal
+Write-Check 'Qt (x64 MSVC kit)' (-not [string]::IsNullOrWhiteSpace($qt)) ($(if ($qt) { $qt } else { 'not found — install Qt 6.5+ or Qt 5.15, set Qt6_DIR/Qt5_DIR or pass -QtDir' })) -Fatal
 
 $widgets = ''
 if ($qt) {
-    $widgets = Join-Path $qt 'lib\Qt6Widgets.lib'
+    $widgets = @(
+        (Join-Path $qt 'lib\Qt6Widgets.lib'),
+        (Join-Path $qt 'lib\Qt5Widgets.lib')
+    ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 }
-Write-Check 'Qt Widgets' ((Test-Path -LiteralPath $widgets)) ($(if (Test-Path -LiteralPath $widgets) { $widgets } else { 'Qt6Widgets.lib not found' })) -Fatal
+Write-Check 'Qt Widgets' (-not [string]::IsNullOrWhiteSpace($widgets)) ($(if ($widgets) { $widgets } else { 'Qt6Widgets.lib / Qt5Widgets.lib not found' })) -Fatal
 $windeployqt = ''
 if ($qt) { $windeployqt = Join-Path $qt 'bin\windeployqt.exe' }
 Write-Check 'windeployqt' (Test-Path -LiteralPath $windeployqt) ($(if (Test-Path -LiteralPath $windeployqt) { $windeployqt } else { 'not found next to the Qt kit' }))

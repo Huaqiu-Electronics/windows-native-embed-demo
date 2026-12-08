@@ -873,8 +873,13 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   event->accept();
 }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 bool MainWindow::nativeEvent(const QByteArray& eventType, void* message,
                              qintptr* result) {
+#else
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message,
+                             long* result) {
+#endif
   // Qt must not quietly turn the embedded window back into a top-level window:
   // while we are attached, force WS_CHILD and forbid WS_POPUP on any style change
   // Qt proposes.

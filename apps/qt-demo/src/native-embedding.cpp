@@ -128,6 +128,19 @@ void NativeEmbedding::ensureImeContext() {
   if (child == nullptr || !::IsWindow(child)) {
     return;
   }
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+  // Qt 5 does not run its Windows input context for a window that SetParent turned
+  // into a WS_CHILD, so an open CJK IME converts every keystroke into
+  // WM_KEYDOWN/VK_PROCESSKEY and the composition is dropped: the widgets never see
+  // a WM_CHAR. Closing the context keeps Latin typing working on Qt 5 without
+  // touching the system IME. Qt 6 delivers WM_CHAR with the context open, so it
+  // keeps the original behaviour (and its chance at CJK composition).
+  if (HIMC context = ::ImmGetContext(child)) {
+    ::ImmSetOpenStatus(context, FALSE);
+    ::ImmReleaseContext(child, context);
+  }
+  return;
+#endif
   if (::ImmGetContext(child) != nullptr) {
     return;
   }
