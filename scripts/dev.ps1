@@ -28,12 +28,23 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$qtExe = Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe'
+$env:DEMO_QT_EXE = if ($env:DEMO_QT_EXE) { $env:DEMO_QT_EXE } else { Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe' }
+if (-not (Test-Path -LiteralPath $env:DEMO_QT_EXE)) {
+    throw "missing Qt executable: $env:DEMO_QT_EXE (run pnpm build, or point DEMO_QT_EXE at your exe)"
+}
+$qtExe = $env:DEMO_QT_EXE
 $addon = Join-Path $root 'packages\win32-host\build\Release\win32_host.node'
 $shellDist = Join-Path $root 'apps\electron-shell\dist\main\index.js'
 
 if (-not $SkipBuild) {
-    & (Join-Path $PSScriptRoot 'build.ps1') -QtDir $QtDir
+    # 数组 splatting 不会把 '-QtDir' 当参数名，只会当位置参数；这里用哈希表按名字绑定。
+    $buildParams = @{}
+    if ($QtDir) { $buildParams.QtDir = $QtDir }
+    # 已经指定外部 Qt 程序时，不需要再构建 apps/qt-demo。
+    if ($env:DEMO_QT_EXE -ne (Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe')) {
+        $buildParams.SkipQt = $true
+    }
+    & (Join-Path $PSScriptRoot 'build.ps1') @buildParams
 } else {
     Write-Host 'Skipping build (-SkipBuild)' -ForegroundColor DarkYellow
 }
@@ -44,7 +55,6 @@ foreach ($required in @($qtExe, $addon, $shellDist)) {
     }
 }
 
-$env:DEMO_QT_EXE = $qtExe
 Write-Host ""
 Write-Host "Launching Electron shell (Qt: $qtExe)" -ForegroundColor Green
 

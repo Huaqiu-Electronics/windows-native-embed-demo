@@ -108,6 +108,8 @@ export interface Win32Host {
   resize(hostHwnd: string, bounds: Rect | WorkspaceBounds): NativeHostInfo;
   registerChild(hostHwnd: string, childHwnd: string): NativeHostInfo;
   unregisterChild(hostHwnd: string): NativeHostInfo;
+  /** Finds the embedded Qt window under the host; null when nothing is embedded. */
+  findChild(hostHwnd: string): { hwnd: string } | null;
   setVisible(hostHwnd: string, visible: boolean): { hostHwnd: string; visible: boolean };
   focus(hostHwnd: string): FocusResult;
   raise(hostHwnd: string): RaiseResult;
