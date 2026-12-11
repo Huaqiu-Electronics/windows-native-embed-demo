@@ -70,6 +70,12 @@ target_compile_definitions(qt-demo PRIVATE
 
 if(MSVC)
     target_compile_options(qt-demo PRIVATE /W4 /permissive- /utf-8)
+    if(QT_DEMO_QT_MAJOR EQUAL 5 AND MSVC_VERSION GREATER_EQUAL 1950)
+        # MSVC 14.50+ 的 STL 删掉了 Qt 5.15 头文件仍在引用的 stdext 迭代器工具，
+        # 强制包含兼容头把等价实现补回去，这样新工具集也能编译 Qt 5.15。
+        target_compile_options(qt-demo PRIVATE
+            "/FI${CMAKE_CURRENT_SOURCE_DIR}/src/msvc-stdext-compat.h")
+    endif()
 endif()
 
 # A predictable output location keeps the Electron side simple in development.

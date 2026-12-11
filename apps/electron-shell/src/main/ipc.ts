@@ -3,7 +3,9 @@
 // explicitly validated IPC surface.
 
 import { app, BrowserWindow, ipcMain } from 'electron';
+import * as path from 'node:path';
 
+import { syncHqdfmLoginToken } from './hqdfm-login';
 import { LifecycleMachine } from './lifecycle';
 import { QtEvent, QtProcess } from './qt-process';
 import { WindowManager } from './window-manager';
@@ -59,6 +61,8 @@ export class DemoRuntime {
   #shutdownPolicy: ShutdownPolicy;
   #compositor: CompositorInfo;
   #gpu: GpuInfo | null;
+  // 第三方 Qt 程序（如 HQDFM）没有 stdin/stdout 控制通道，启动后不握手 `ready`。
+  #controlChannel: boolean;
 
   constructor(options: {
     windows: WindowManager;
@@ -72,6 +76,7 @@ export class DemoRuntime {
     this.#shutdownPolicy = options.shutdownPolicy ?? 'terminate';
     this.#compositor = options.compositor;
     this.#gpu = options.gpu;
+    this.#controlChannel = process.env.DEMO_QT_NO_CONTROL !== '1';
 
     this.machine.on('transition', (record) => {
       this.log(
@@ -249,7 +254,49 @@ export class DemoRuntime {
     this.#error = null;
     try {
       this.#setState('STARTING', 'launch requested');
-      const pid = this.qt.start(this.#qtExecutable);
+
+      // 从 Home 页点 Launch 时工作区还没挂载，bounds 为 null；先切到 Qt 标签让它完成测量。
+      if (this.windows.bounds === null) {
+        this.setActiveTab('qt');
+        this.sendCommand({ type: 'select-tab', tab: 'qt' });
+      }
+
+      // 嵌入的前提：宿主必须先存在，子进程启动时才能通过 DSH_EMBED_HOST 拿到 HWND。
+      const hostHwnd = this.windows.hostHwnd ?? (await this.#awaitWorkspaceMeasured());
+      // HQDFM 的自动登录凭证在它自己的 mm 里：启动前把 Electron 侧的 token 同步过去。
+      // HQDFM 正常退出会删掉 mm，所以模板缓存放在 Electron 的 userData 下。
+      const hqdfmLogin = syncHqdfmLoginToken(
+        this.#qtExecutable,
+        path.join(app.getPath('userData'), 'hqdfm')
+      );
+      if (hqdfmLogin !== null) {
+        this.log(
+          hqdfmLogin.status === 'skipped' ? 'warn' : 'info',
+          'electron',
+          `hqdfm login: ${hqdfmLogin.status} (${hqdfmLogin.detail})`
+        );
+      }
+      const pid = this.qt.start(this.#qtExecutable, [], {
+        DSH_EMBED_HOST: hostHwnd,
+        QT_ENABLE_HIGHDPI_SCALING: '1',
+      });
+      this.log('info', 'qt', `spawn pid=${pid} host=${hostHwnd}`);
+
+      if (!this.#controlChannel) {
+        // 第三方 Qt 程序没有 stdin 控制通道，不能握手 `ready`；主窗口通常比进程
+        // 启动晚几秒，等它真正出现在宿主下再显示，避免先看到一块空宿主。
+        const deadline = Date.now() + 15000;
+        while (this.windows.findEmbeddedChild() === null && Date.now() < deadline) {
+          if (!this.qt.isRunning()) {
+            throw new Error('Qt exited during startup');
+          }
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+        this.windows.setVisible(true);
+        this.log('info', 'qt', 'no control channel; embedded via DSH_EMBED_HOST');
+        this.#setState('READY', 'Qt started without a control channel');
+        return this.snapshot();
+      }
 
       const ready = await this.#waitFor('ready', 15000);
       this.#qtHwnd = typeof ready.hwnd === 'string' ? ready.hwnd : null;
@@ -287,6 +334,36 @@ export class DemoRuntime {
       if (this.machine.state !== 'READY') {
         this.#setState('READY', 'attach requested from a non-ready state');
       }
+
+      // 第三方 Qt 程序没有控制通道，永远不会回 `attached`；直接枚举宿主里的子窗口。
+      if (!this.#controlChannel) {
+        this.#setState('ATTACHING', 'attach requested');
+        if (this.windows.hostHwnd === null) {
+          await this.#awaitWorkspaceMeasured();
+        }
+        // launch 可能已经等到子窗口，但冷启动/重建场景下再兜底轮询一次。
+        const deadline = Date.now() + 15000;
+        let embeddedHwnd = this.windows.findEmbeddedChild();
+        while (embeddedHwnd === null && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          embeddedHwnd = this.windows.findEmbeddedChild();
+        }
+        if (embeddedHwnd === null) {
+          throw new Error('no embedded Qt window found under the host yet');
+        }
+        this.#qtHwnd = embeddedHwnd;
+        const embeddedInfo = this.windows.registerChild(embeddedHwnd);
+        this.windows.setVisible(this.#activeTab === 'qt');
+        this.windows.raiseHost();
+        this.log(
+          'info',
+          'native',
+          `embedded child ${embeddedHwnd} registered client=${embeddedInfo.childClientSize?.width ?? 0}x${embeddedInfo.childClientSize?.height ?? 0}`
+        );
+        this.#setState('ATTACHED', 'embedded Qt window confirmed by GetParent');
+        return this.snapshot();
+      }
+
       const hostHwnd = this.windows.hostHwnd ?? (await this.#awaitWorkspaceMeasured());
 
       this.#setState('ATTACHING', 'attach requested');

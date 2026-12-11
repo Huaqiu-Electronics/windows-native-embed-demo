@@ -173,6 +173,18 @@ export class WindowManager {
     this.#info = info;
   }
 
+  /**
+   * HWND of the Qt window already embedded under the host, discovered natively.
+   * Used when the child cannot announce itself over the control channel.
+   */
+  findEmbeddedChild(): string | null {
+    if (this.#hostHwnd === null) {
+      return null;
+    }
+    const result = this.#record('findChild', () => this.host.findChild(this.#hostHwnd!));
+    return result !== null ? result.hwnd : null;
+  }
+
   verifyChild(childHwnd: string) {
     if (this.#hostHwnd === null) {
       throw new Error('no host window');
@@ -207,7 +219,7 @@ export class WindowManager {
    *
    * A cheap guard re-asserts the z-order while the workspace is on screen. It is
    * one SetWindowPos that the addon skips entirely when the host is already the
-   * topmost sibling, so the steady-state cost is a GetWindow call every 500 ms.
+   * topmost sibling, so the steady-state cost is a GetWindow call every 150 ms.
    */
   startZOrderGuard(): void {
     if (this.#zOrderTimer !== null) {
@@ -222,7 +234,7 @@ export class WindowManager {
       } catch {
         // A host that died behind our back is pruned on the next real call.
       }
-    }, 500);
+    }, 150);
     this.#zOrderTimer.unref?.();
   }
 
