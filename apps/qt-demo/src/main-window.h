@@ -15,7 +15,6 @@ class QDialog;
 class QWidget;
 class GlPreview;
 class NativeEmbedding;
-class TokenValidator;
 
 class MainWindow : public QMainWindow {
   Q_OBJECT
@@ -78,7 +77,6 @@ class MainWindow : public QMainWindow {
   void validateToken();
 
   NativeEmbedding* embedding_ = nullptr;
-  TokenValidator* tokenValidator_ = nullptr;
 
   QLabel* clockLabel_ = nullptr;
   QLabel* uptimeLabel_ = nullptr;
@@ -92,6 +90,7 @@ class MainWindow : public QMainWindow {
   QLineEdit* tokenInput_ = nullptr;
   QLabel* tokenStatusLabel_ = nullptr;
   QListWidget* eventList_ = nullptr;
+  QPushButton* validateTokenButton_ = nullptr;
   QPushButton* detachButton_ = nullptr;
   QPushButton* plusButton_ = nullptr;
   QTimer* timer_ = nullptr;

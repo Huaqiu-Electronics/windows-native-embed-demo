@@ -40,8 +40,6 @@
 #include <QWidget>
 #include <QWidget>
 
-#include <optional>
-
 namespace {
 
 QString HexHandle(quintptr value) {
@@ -208,7 +206,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   resize(1080, 760);
 
   embedding_ = new NativeEmbedding(this);
-  tokenValidator_ = new TokenValidator(this);
   startedAt_ = QDateTime::currentMSecsSinceEpoch();
 
   // Application-wide so a click on any child widget (not just the window itself)
@@ -415,14 +412,12 @@ void MainWindow::buildUi() {
   outer->addWidget(MakeCard(QStringLiteral("TEXT INPUT"), inputContent));
 
   // ---- token validation ---------------------------------------------------
-  // The same contract as @huaqiu/dsh-auth: a short-TTL cache, one shared request
-  // per token, and a network failure that is reported as "unavailable" instead
-  // of "invalid".
+  // 同步调用远程权威验证；网络故障显示 unavailable，而不是误判为 invalid。
   tokenInput_ = new QLineEdit();
   tokenInput_->setPlaceholderText(
       QStringLiteral("Paste an access token to validate against eda.cn…"));
-  auto* validateButton = new QPushButton(QStringLiteral("Validate"));
-  connect(validateButton, &QPushButton::clicked, this, &MainWindow::validateToken);
+  validateTokenButton_ = new QPushButton(QStringLiteral("Validate"));
+  connect(validateTokenButton_, &QPushButton::clicked, this, &MainWindow::validateToken);
   tokenStatusLabel_ = new QLabel(QStringLiteral("No validation requested yet."), nullptr);
   tokenStatusLabel_->setObjectName(QStringLiteral("hintLabel"));
   tokenStatusLabel_->setWordWrap(true);
@@ -433,7 +428,7 @@ void MainWindow::buildUi() {
   tokenRowLayout->setContentsMargins(0, 0, 0, 0);
   tokenRowLayout->setSpacing(8);
   tokenRowLayout->addWidget(tokenInput_, 1);
-  tokenRowLayout->addWidget(validateButton);
+  tokenRowLayout->addWidget(validateTokenButton_);
 
   auto* tokenContent = new QWidget();
   auto* tokenLayout = new QVBoxLayout(tokenContent);
@@ -540,20 +535,19 @@ void MainWindow::bumpCounter(int delta) {
 void MainWindow::validateToken() {
   const QString token = tokenInput_->text().trimmed();
   tokenStatusLabel_->setText(QStringLiteral("Validating…"));
+  validateTokenButton_->setEnabled(false);
 
   // The token itself never goes into the log; only its length does.
   ControlChannel::logDiagnostic(
       QStringLiteral("token validate requested length=%1").arg(token.size()));
 
-  // Unknown expiry: an absent `session.expiresAt` must not be treated as expired.
-  // An empty token is reported by the validator itself, like the TypeScript one.
-  tokenValidator_->validate(
-      token, std::nullopt, [this](const AuthValidationResult& result) {
-        tokenStatusLabel_->setText(result.describe());
-        appendEvent(QStringLiteral("Token validation: %1").arg(result.describe()));
-        ControlChannel::logDiagnostic(
-            QStringLiteral("token validate result=%1").arg(result.describe()));
-      });
+  const AuthValidationResult result = validateAuthToken(token);
+
+  validateTokenButton_->setEnabled(true);
+  tokenStatusLabel_->setText(result.describe());
+  appendEvent(QStringLiteral("Token validation: %1").arg(result.describe()));
+  ControlChannel::logDiagnostic(
+      QStringLiteral("token validate result=%1").arg(result.describe()));
 }
 
 namespace {
