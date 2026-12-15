@@ -183,7 +183,7 @@ int main(int argc, char* argv[]) {
 
   QApplication application(argc, argv);
   QApplication::setApplicationName(QStringLiteral("qt-demo"));
-  QApplication::setApplicationDisplayName(QStringLiteral("Qt Demo Application"));
+  QApplication::setApplicationDisplayName(QStringLiteral("HQDFM"));
   QApplication::setOrganizationName(QStringLiteral("WindowsNativeEmbedDemo"));
   QApplication::setQuitOnLastWindowClosed(false);
 

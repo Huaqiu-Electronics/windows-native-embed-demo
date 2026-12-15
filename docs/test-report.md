@@ -14,7 +14,7 @@ drives the session hand-off through the renderer instead of the runtime API.
 | --- | --- |
 | Date | 2026-12-15 |
 | Automated pass | 20/20, ~50 s wall clock |
-| Report file | `artifacts/test-report/autotest-2026-12-15T14-29-08-229Z.json` |
+| Report file | `artifacts/test-report/autotest-2026-12-15T15-29-26-413Z.json` (Qt 5.15.2 `HQDFM.exe`) |
 | Real-input check | 5/5, `artifacts/test-report/input-check.json` |
 | Session check (web path) | 11/11, `artifacts/test-report/session-check.json` |
 | Packaged build | PASS — smoke test reached `ATTACHED` |
@@ -33,12 +33,20 @@ Recorded by the run itself (`environment` block of the JSON report):
 | --- | --- |
 | OS | Windows 10.0.26200, x64 |
 | Electron / Chromium / Node | 38.8.6 / 140.0.7339.249 / 22.22.0 |
-| Qt | 6.8.3, `msvc2022_64` |
+| Qt | **5.15.2, `msvc2019_64`** — the default kit since the binary became `HQDFM.exe`; Qt 6.8.3 still builds (class names below are the Qt 6.8.3 ones where the text says so) |
 | Toolchain | MSVC 14.51.36231 (VS 18 Community), CMake 3.31.5, Ninja 1.12.1 |
 | pnpm / node-gyp | 11.28.5 / 11.5.0 |
 | GPU | Intel Iris Xe (ANGLE D3D11, driver 32.0.101.7088) selected; NVIDIA RTX 3060 Laptop present |
 | Compositor profile | **B** — `disable-direct-composition` + `disable-gpu-compositing` (GPU process kept) |
 | Display | one monitor, 1920×1080 physical, **125 % scaling, 120 DPI, 165 Hz** |
+
+The acceptance pass below was re-run on the Qt 5.15.2 build of `HQDFM.exe`
+(`autotest-2026-12-15T15-29-26-413Z.json`: 20/20, `session-check`: 11/11, packaged smoke:
+`ATTACHED`). Two Qt-version notes for that run: the window class is `Qt5152QWindowIcon`
+(Qt 6 adds the `OwnDC` suffix), and token validation reports
+`unavailable: token validation: TLS initialization failed` because Qt 5 has no TLS backend —
+see the OpenSSL row in the README troubleshooting table. The Qt 6.8.3 evidence quoted further
+down was captured before the switch and is kept as recorded.
 
 The scaling is part of the environment now, not a simulation: this desktop runs at 125 %,
 so every run in this report crosses the CSS-pixel → physical-pixel boundary for real
@@ -93,7 +101,7 @@ out (useful on a locked desktop), `-SkipSessionCheck` leaves the web-layer sessi
 | AC-12 Reattach after detach | PASS | in-app | `parentHwnd == host`, `08-qt-reattached.png` |
 | AC-13 Restart after termination | PASS | in-app | new PID, `ATTACHED`, `10-restarted-and-reattached.png` |
 | AC-14 Unexpected termination is survivable | PASS | in-app | forced kill, shell alive, state `EXITED`, `09-after-qt-killed.png` |
-| AC-15 No orphaned Qt after shutdown | PASS | external script | `Get-Process qt-demo` → 0 processes |
+| AC-15 No orphaned Qt after shutdown | PASS | external script | `Get-Process HQDFM` (build path) → 0 processes |
 | AC-16 DPI at 100/125/150/200 % | PASS | `scripts/dpi-check.ps1` | 4/4, `dpi-scaling.json`, `dpi-*.png` |
 | AC-17 Moving between scaled monitors | PARTIAL | argument, not measurement | see §5.1 |
 | AC-18 Meaningful native errors | PASS | in-app | `resize: unknown or destroyed host 0xDEADBEEF` |
@@ -114,7 +122,7 @@ in the renderer → preload → IPC chain cannot hide behind a green in-app step
 ### 4.1 Startup and independence (AC-01 … AC-03)
 
 The shell opens before any Qt process exists — the workspace shows its empty state and the
-event log has no `qt` lines. `launch` spawns `qt-demo.exe` as a peer process; the child
+event log has no `qt` lines. `launch` spawns `HQDFM.exe` as a peer process; the child
 prints `ready pid=… hwnd=… awareness=per-monitor-v2 channel=json-lines` on stdout, which is
 the only handshake. At that point the Qt window is an ordinary top-level window:
 `parentHwnd 0x0`, `ownerHwnd 0x0`, style `0x96CF0000`, window 1368×997, client 1350×950 at
@@ -245,7 +253,7 @@ instead of a stale rectangle, and the shell is untouched. `launch` then starts a
 process and `attach` puts it back in the same workspace.
 
 AC-15 cannot be judged from inside a process that has just exited, so `scripts/test.ps1`
-checks it from outside after the shell is gone: `Get-Process qt-demo` returns nothing, and
+checks it from outside after the shell is gone: `Get-Process HQDFM` (filtered to the build tree) returns nothing, and
 the finding is appended to the report with `source: "scripts/test.ps1"`. The default
 shutdown policy is `terminate`; `DEMO_SHUTDOWN_POLICY=detach` deliberately leaves Qt alive
 and is documented in the README.

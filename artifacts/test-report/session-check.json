@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-15T22:30:17.5462043+08:00",
+  "generatedAt": "2026-12-15T23:30:36.8757195+08:00",
   "fixtures": {
-    "missing": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\no-such-board",
+    "a": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a",
     "b": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b",
-    "a": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a"
+    "missing": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\no-such-board"
   },
   "expected": {
     "layersB": 4,
@@ -14,33 +14,33 @@
       "name": "Qt is attached after the launch",
       "ok": true,
       "detail": {
-        "pid": 16372,
-        "state": "ATTACHED"
+        "state": "ATTACHED",
+        "pid": 2260
       }
     },
     {
       "name": "the token was validated (not left as \"checking\")",
       "ok": true,
       "detail": {
+        "tokenStatus": "unavailable",
         "tokenSource": "launch",
-        "tokenDetail": "invalid: unauthorized",
-        "tokenStatus": "invalid"
+        "tokenDetail": "unavailable: token validation: TLS initialization failed"
       }
     },
     {
       "name": "a token that was never issued is not reported valid",
       "ok": true,
       "detail": {
-        "tokenStatus": "invalid"
+        "tokenStatus": "unavailable"
       }
     },
     {
       "name": "the Gerber directory reported back is the one that was sent",
       "ok": true,
       "detail": {
-        "source": "launch",
         "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a",
-        "ok": true
+        "ok": true,
+        "source": "launch"
       }
     },
     {
@@ -48,6 +48,7 @@
       "ok": true,
       "detail": {
         "layerCount": 6,
+        "expected": 6,
         "layers": [
           {
             "file": "board-B_Cu.gbl",
@@ -85,24 +86,23 @@
             "kind": "drill",
             "bytes": 144
           }
-        ],
-        "expected": 6
+        ]
       }
     },
     {
       "name": "the Qt session strip was updated with the verdict and the directory",
       "ok": true,
       "detail": {
-        "line": "[22:30:23] [info] [qt] [qt-demo] ui session strip token=invalid gerber=C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a layers=6 source=launch"
+        "line": "[23:30:42] [info] [qt] [qt-demo] ui session strip token=unavailable gerber=C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a layers=6 source=launch"
       }
     },
     {
       "name": "the runtime switch kept the same process",
       "ok": true,
       "detail": {
-        "pidAfter": 16372,
-        "pidBefore": 16372,
-        "state": "ATTACHED"
+        "state": "ATTACHED",
+        "pidBefore": 2260,
+        "pidAfter": 2260
       }
     },
     {
@@ -127,8 +127,8 @@
       "ok": true,
       "detail": {
         "layerCount": 4,
-        "gerberOk": true,
-        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b"
+        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b",
+        "gerberOk": true
       }
     },
     {

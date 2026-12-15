@@ -28,9 +28,19 @@ function beUtf16(text: string): Buffer {
   return Buffer.from(text, 'utf16le').swap16();
 }
 
-/** 只处理 HQDFM.exe；demo 自己的 qt-demo.exe 直接跳过。 */
+/**
+ * 只处理 HQDFM.exe。本 demo 自己的 Qt 程序现在也叫 HQDFM.exe（DFM 团队要的产物名），
+ * 但它不该去改写真实 HQDFM 的 %LOCALAPPDATA%\HQDFM\mm：两边共用同一个凭证缓存，
+ * 拿 demo 的占位 token 覆盖过去，DFM 同事机器上的真实登录就废了。所以按路径区分：
+ * 落在我们自己的 qt-demo 目录下的可执行文件一律不碰，其余 HQDFM.exe 照旧同步。
+ */
 function isHqdfmExecutable(executable: string): boolean {
   return path.basename(executable).toLowerCase() === 'hqdfm.exe';
+}
+
+/** 我们自己的产物：<repo>\apps\qt-demo\build\bin 或打包后的 <resources>\qt-demo。 */
+function isOwnBundle(executable: string): boolean {
+  return /[\\/]qt-demo[\\/]/i.test(executable);
 }
 
 function readAccessToken(file: string): { token: string; userId: string } | null {
@@ -150,6 +160,10 @@ export function syncHqdfmLoginToken(
   cacheDir: string | null = null
 ): HqdfmLoginSync | null {
   if (!isHqdfmExecutable(executable)) {
+    return null;
+  }
+  // 自己的产物：静默跳过，既不写 mm 也不往事件日志里塞 warn 行。
+  if (isOwnBundle(executable) && process.env.DEMO_HQDFM_TOKEN_SYNC !== '1') {
     return null;
   }
   const localAppData = process.env.LOCALAPPDATA;

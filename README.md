@@ -39,13 +39,15 @@ field, a 4/4 DPI matrix, and a 4-mode compositor experiment that keeps the GPU p
 | Visual Studio | 2022/2026 with *Desktop development with C++* | provides MSVC + `vcvars64.bat` |
 | CMake | 3.31 | on `PATH` |
 | Ninja | 1.12 | on `PATH` |
-| Qt | 6.8.3 `msvc2022_64` | `C:\Qt\6.8.3\msvc2022_64` by default |
+| Qt | 5.15.2 `msvc2019_64` (default) | `C:\Qt\5.15.2\msvc2019_64`; Qt 6.5+ also accepted |
 
-Qt is found automatically under `C:\Qt\6.*\msvc2022_64`. For a custom location set
-`Qt6_DIR` (or pass `-QtDir`):
+Qt 5.15 is the default because it is the kit the DFM team's toolchain pins — the binary we
+hand them has to be built the same way. A Qt 6.5+ kit is still accepted for development.
+The kit is found automatically under `C:\Qt\5.*\msvc2019_64` first, then `C:\Qt\6.*\msvc2022_64`.
+For a custom location set `Qt5_DIR` (or pass `-QtDir`):
 
 ```powershell
-$env:Qt6_DIR = 'D:\SDK\Qt\6.8.3\msvc2022_64'
+$env:Qt5_DIR = 'D:\SDK\Qt\5.15.2\msvc2019_64'
 pnpm build
 ```
 
@@ -84,7 +86,7 @@ pnpm dev
 ```
 
 `pnpm dev` launches the shell with `DEMO_QT_EXE` already pointing at the freshly deployed
-`apps\qt-demo\build\bin\qt-demo.exe`. Then in the UI:
+`apps\qt-demo\build\bin\HQDFM.exe`. Then in the UI:
 
 1. **Qt Workspace** tab → **Launch Qt** — Qt starts as a separate process; its window is
    still a standalone top-level window, `pid` and `hwnd` appear in the status bar.
@@ -97,7 +99,7 @@ pnpm dev
 Qt can also be started with no Electron at all:
 
 ```powershell
-.\apps\qt-demo\build\bin\qt-demo.exe
+.\apps\qt-demo\build\bin\HQDFM.exe
 ```
 
 ### Handing a DSH session to Qt
@@ -118,6 +120,13 @@ shows what it received (`docs/HQDFM-LITE.md` §3.1–§3.3, §4.3; protocol in
 
 Fixtures for a click-through: `tests\fixtures\gerber-a` (6 layers) and
 `tests\fixtures\gerber-b` (4 layers).
+
+The Qt binary carries the product name — `HQDFM.exe` — so the same hand-off can be replayed
+without Electron at all:
+
+```powershell
+.\apps\qt-demo\build\bin\HQDFM.exe --dsh-token <token> --dsh-user-id <id> --gerber-path <dir>
+```
 
 ## Three architectural requirements you must not "optimise away"
 
@@ -215,7 +224,7 @@ ever produced. Both live in `NativeEmbedding::ensureKeyboardFocus()` /
 
 ```
 apps/electron-shell/    Electron main + preload + React renderer (esbuild bundles)
-apps/qt-demo/           Qt 6 Widgets demo application (CMake)
+apps/qt-demo/           HQDFM.exe: Qt Widgets demo application (CMake, Qt 5.15 by default)
 packages/win32-host/    Node-API addon: host HWND, child registration, DPI/DIP conversion
 scripts/                build / dev / clean / doctor / test / input-check / session-check / flicker-check / package / capture / dpi
 docs/                   this spec, architecture notes, acceptance report
@@ -226,7 +235,8 @@ artifacts/              screenshots + machine-readable test reports (kept in git
 
 | Symptom | Cause / fix |
 | --- | --- |
-| `Qt 6 (msvc2022_64) was not found` | set `Qt6_DIR` or pass `-QtDir`; the kit must contain `lib\cmake\Qt6\Qt6Config.cmake` |
+| `Qt was not found` | set `Qt5_DIR` (or `Qt6_DIR`) / pass `-QtDir`; the kit must contain `lib\cmake\Qt5\Qt5Config.cmake` or `lib\cmake\Qt6\Qt6Config.cmake` |
+| Qt shows `token: unavailable · TLS initialization failed` | the Qt 5.15 kit has no TLS backend: put `libssl-1_1-x64.dll` and `libcrypto-1_1-x64.dll` next to `HQDFM.exe`, or set `DEMO_OPENSSL_DIR` (build/package copy them automatically) |
 | `cl.exe is still not on PATH` | install the *Desktop development with C++* workload; `vswhere` must find it |
 | `ERR_PNPM_IGNORED_BUILDS` after `pnpm install` | `pnpm approve-builds --all` (electron, esbuild, electron-winstaller) |
 | Qt window embeds but the workspace stays black | DirectComposition is on (mode D); only `disable-direct-composition` matters here, see `docs/gpu-experiment.md` |

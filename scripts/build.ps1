@@ -14,8 +14,14 @@
     Skip windeployqt (the Qt DLLs are then expected to be on PATH).
 
 .PARAMETER QtDir
-    Path to the Qt kit to build apps/qt-demo against (Qt 6.5+ or Qt 5.15). When it
-    is omitted, the script looks for an installed kit itself.
+    Path to the Qt kit to build apps/qt-demo against (Qt 5.15 by default, Qt 6.5+ is
+    accepted too). When it is omitted, the script picks an installed kit itself,
+    preferring Qt 5.15.
+
+.PARAMETER OpenSslDir
+    Folder holding libssl-1_1-x64.dll and libcrypto-1_1-x64.dll. Only used with a
+    Qt 5.15 kit: Qt 5 has no TLS backend, so token validation needs OpenSSL 1.1 next
+    to HQDFM.exe. Defaults to DEMO_OPENSSL_DIR, then the Qt kit itself.
 
 .EXAMPLE
     pnpm build
@@ -26,12 +32,14 @@ param(
     [switch]$SkipQt,
     [switch]$SkipAddon,
     [switch]$SkipDeploy,
-    [string]$QtDir = ''
+    [string]$QtDir = '',
+    [string]$OpenSslDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+if (-not [string]::IsNullOrWhiteSpace($OpenSslDir)) { $env:DEMO_OPENSSL_DIR = $OpenSslDir }
 
 function Write-Step([string]$text) {
     Write-Host ""
@@ -83,9 +91,10 @@ function Test-QtKit([string]$dir) {
     return $null
 }
 
-# Finds a Qt installation to build apps/qt-demo against. Qt 6.5+ is preferred
-# (what the app is written for); Qt 5.15 is accepted so the demo also builds on
-# machines that only have Qt 5.15. The CMake side repeats the same preference.
+# Finds a Qt installation to build apps/qt-demo against. Qt 5.15 is preferred: it is
+# the kit the DFM team's toolchain pins, so the binary we hand them must be built the
+# same way. Qt 6.5+ is the fallback for machines without Qt 5. The CMake side repeats
+# the same preference.
 function Resolve-QtDir([string]$explicitDir) {
     if (-not [string]::IsNullOrWhiteSpace($explicitDir)) {
         $kit = Test-QtKit $explicitDir
@@ -94,7 +103,7 @@ function Resolve-QtDir([string]$explicitDir) {
         }
         return $kit.Path
     }
-    foreach ($candidate in @($env:Qt6_DIR, $env:QTDIR, $env:Qt5_DIR)) {
+    foreach ($candidate in @($env:Qt5_DIR, $env:QTDIR, $env:Qt6_DIR)) {
         $kit = Test-QtKit $candidate
         if ($null -ne $kit) { return $kit.Path }
     }
@@ -117,12 +126,12 @@ function Resolve-QtDir([string]$explicitDir) {
     }
 
     $selected = @(
-        @($kits | Where-Object { $_.Major -eq 6 -and $_.Version -ge [version]'6.5' } | Sort-Object Version -Descending) +
-        @($kits | Where-Object { $_.Major -eq 5 -and $_.Version -ge [version]'5.15' } | Sort-Object Version -Descending)
+        @($kits | Where-Object { $_.Major -eq 5 -and $_.Version -ge [version]'5.15' } | Sort-Object Version -Descending) +
+        @($kits | Where-Object { $_.Major -eq 6 -and $_.Version -ge [version]'6.5' } | Sort-Object Version -Descending)
     ) | Select-Object -First 1
     if ($null -ne $selected) { return $selected.Path }
 
-    throw 'Qt was not found. Install Qt 6.5+ (msvc2022_64) or Qt 5.15 (msvc2019_64), set Qt6_DIR / Qt5_DIR / QTDIR, or pass -QtDir <path>, e.g. -QtDir D:\Qt\5.15.2\msvc2019_64'
+    throw 'Qt was not found. Install Qt 5.15 (msvc2019_64) or Qt 6.5+ (msvc2022_64), set Qt5_DIR / Qt6_DIR / QTDIR, or pass -QtDir <path>, e.g. -QtDir D:\Qt\5.15.2\msvc2019_64'
 }
 
 function Invoke-External([string]$file, [string[]]$arguments, [string]$what) {
@@ -130,6 +139,37 @@ function Invoke-External([string]$file, [string[]]$arguments, [string]$what) {
     if ($LASTEXITCODE -ne 0) {
         throw "$what failed with exit code $LASTEXITCODE"
     }
+}
+
+# Qt 5.15 has no TLS backend of its own: QSslSocket needs OpenSSL 1.1.x next to the
+# exe, otherwise token validation can only report "TLS initialization failed".
+# Qt 6 official builds use Schannel, which is why this only matters for the Qt 5 kit.
+# Sources, in order: DEMO_OPENSSL_DIR, the kit's own bin, the Qt installer's
+# Tools\OpenSSL\Win_x64\bin.
+function Deploy-OpenSsl([string]$qtDir, [string]$exeDir) {
+    $names = @('libssl-1_1-x64.dll', 'libcrypto-1_1-x64.dll')
+    $sources = @(
+        $env:DEMO_OPENSSL_DIR,
+        (Join-Path $qtDir 'bin'),
+        (Join-Path $qtDir '..\..\Tools\OpenSSL\Win_x64\bin')
+    ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+    foreach ($source in $sources) {
+        $found = @($names | ForEach-Object { Join-Path $source $_ } | Where-Object { Test-Path -LiteralPath $_ })
+        if ($found.Count -eq $names.Count) {
+            foreach ($file in $found) { Copy-Item -LiteralPath $file -Destination $exeDir -Force }
+            Write-Ok "OpenSSL runtime copied from $source"
+            return $true
+        }
+    }
+    return $false
+}
+
+# The Qt DLL an exe imports is stamped into its import table as plain ASCII.
+function Get-QtMajorOf([string]$exePath) {
+    $ascii = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($exePath))
+    if ($ascii.Contains('Qt6Core.dll')) { return 6 }
+    if ($ascii.Contains('Qt5Core.dll')) { return 5 }
+    return 0
 }
 
 $started = Get-Date
@@ -181,12 +221,16 @@ if (-not $SkipQt) {
     ) 'cmake configure'
     Invoke-External 'cmake' @('--build', $buildDir) 'cmake build'
 
-    $exe = Join-Path $buildDir 'bin\qt-demo.exe'
+    $exe = Join-Path $buildDir 'bin\HQDFM.exe'
     if (-not (Test-Path -LiteralPath $exe)) { throw "expected $exe" }
     Write-Ok $exe
 
+    if ((Get-QtMajorOf $exe) -eq 5 -and -not (Deploy-OpenSsl $qt (Split-Path -Parent $exe))) {
+        Write-Warning 'Qt 5.15 needs OpenSSL 1.1 (libssl-1_1-x64.dll + libcrypto-1_1-x64.dll) next to HQDFM.exe for token validation; without it the session strip reports "TLS initialization failed". Point DEMO_OPENSSL_DIR at a folder that has both files (the real HQDFM install ships them) or pass -OpenSslDir.'
+    }
+
     if (-not $SkipDeploy) {
-        Write-Step 'Deploying the Qt runtime next to qt-demo.exe (windeployqt)'
+        Write-Step 'Deploying the Qt runtime next to HQDFM.exe (windeployqt)'
         $windeployqt = Join-Path $qt 'bin\windeployqt.exe'
         if (-not (Test-Path -LiteralPath $windeployqt)) { throw "windeployqt.exe not found in $qt\bin" }
         $env:PATH = (Join-Path $qt 'bin') + ';' + $env:PATH
@@ -209,7 +253,7 @@ Write-Ok $shellDist
 $elapsed = (Get-Date) - $started
 Write-Host ""
 Write-Host "Build complete in $([int]$elapsed.TotalSeconds)s" -ForegroundColor Green
-Write-Host "  Qt app      apps\qt-demo\build\bin\qt-demo.exe"
+Write-Host "  Qt app      apps\qt-demo\build\bin\HQDFM.exe"
 Write-Host "  Native      packages\win32-host\build\Release\win32_host.node"
 Write-Host "  Shell       apps\electron-shell\dist"
 Write-Host "  Next        pnpm dev"

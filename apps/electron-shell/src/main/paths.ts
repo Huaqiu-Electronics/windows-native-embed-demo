@@ -36,10 +36,10 @@ export function resolveAddonPath(): string {
 
 export function resolveQtExecutable(): string {
   const devCandidates = [
-    path.join(repositoryRootFromDist(), 'apps', 'qt-demo', 'build', 'bin', 'qt-demo.exe'),
-    path.join(repositoryRootFromDist(), 'artifacts', 'qt-runtime', 'qt-demo.exe'),
+    path.join(repositoryRootFromDist(), 'apps', 'qt-demo', 'build', 'bin', 'HQDFM.exe'),
+    path.join(repositoryRootFromDist(), 'artifacts', 'qt-runtime', 'HQDFM.exe'),
   ];
-  const packagedCandidate = path.join(process.resourcesPath, 'qt-demo', 'qt-demo.exe');
+  const packagedCandidate = path.join(process.resourcesPath, 'qt-demo', 'HQDFM.exe');
 
   const candidates = [
     process.env.DEMO_QT_EXE,
@@ -53,7 +53,7 @@ export function resolveQtExecutable(): string {
     }
   }
   throw new Error(
-    `qt-demo.exe not found. Looked in:\n  ${candidates.join('\n  ')}\nRun "pnpm build".`
+    `HQDFM.exe not found. Looked in:\n  ${candidates.join('\n  ')}\nRun "pnpm build".`
   );
 }
 

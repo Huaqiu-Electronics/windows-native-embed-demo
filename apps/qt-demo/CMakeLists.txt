@@ -17,18 +17,19 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-# Qt 6 is preferred when it is installed; Qt 5.15 is the supported fallback, so the
-# demo also builds on machines that only have Qt 5.15. The sources stick to the API
-# shared by both versions and use QT_VERSION guards where the two differ
-# (QMouseEvent::position()/globalPosition(), QWidget::nativeEvent()).
-find_package(Qt6 6.5 QUIET COMPONENTS Widgets OpenGL OpenGLWidgets Network)
-if(Qt6_FOUND)
-    set(QT_DEMO_QT_MAJOR 6)
-    message(STATUS "qt-demo: using Qt6 (${Qt6_VERSION})")
-else()
-    find_package(Qt5 5.15 REQUIRED COMPONENTS Widgets OpenGL Network)
+# Qt 5.15 is the default: it is the kit the DFM team's toolchain pins, so the
+# binary we hand them must be the one they can run and link against. Qt 6 (6.5+)
+# stays supported as the fallback for development machines without Qt 5. The
+# sources stick to the API shared by both versions and use QT_VERSION guards where
+# the two differ (QMouseEvent::position()/globalPosition(), QWidget::nativeEvent()).
+find_package(Qt5 5.15 QUIET COMPONENTS Widgets OpenGL Network)
+if(Qt5_FOUND)
     set(QT_DEMO_QT_MAJOR 5)
-    message(STATUS "qt-demo: using Qt5 (${Qt5_VERSION})")
+    message(STATUS "HQDFM: using Qt5 (${Qt5_VERSION})")
+else()
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets OpenGL OpenGLWidgets Network)
+    set(QT_DEMO_QT_MAJOR 6)
+    message(STATUS "HQDFM: using Qt6 (${Qt6_VERSION})")
 endif()
 
 if(QT_DEMO_QT_MAJOR EQUAL 6)
@@ -83,9 +84,11 @@ if(MSVC)
 endif()
 
 # A predictable output location keeps the Electron side simple in development.
+# The target stays `qt-demo` (CMake target names, ninja rules and the IDE project
+# keep working), but the file on disk is the product name the DFM team double-clicks.
 set_target_properties(qt-demo PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
-    OUTPUT_NAME "qt-demo"
+    OUTPUT_NAME "HQDFM"
 )
 
 install(TARGETS qt-demo RUNTIME DESTINATION .)

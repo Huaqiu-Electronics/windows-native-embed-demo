@@ -28,7 +28,7 @@ function placeholderFor(snapshot: DemoSnapshot): { title: string; body: ReactEle
         title: 'No Qt process yet',
         body: (
           <p>
-            Press <code>Launch Qt</code> to start <code>qt-demo.exe</code> as a separate process.
+            Press <code>Launch Qt</code> to start <code>HQDFM.exe</code> as a separate process.
             It opens as an ordinary window first; this pane stays empty until you attach it.
           </p>
         ),

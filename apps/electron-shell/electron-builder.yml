@@ -7,7 +7,7 @@
 #    asar archive.
 #  * the Qt executable and the Node-API addon are shipped as extra resources, in
 #    exactly the layout main/paths.ts looks for when app.isPackaged is true:
-#    <resources>/native/win32_host.node and <resources>/qt-demo/qt-demo.exe.
+#    <resources>/native/win32_host.node and <resources>/qt-demo/HQDFM.exe.
 #
 # No signing: the demo is meant to run from a folder, not to be distributed.
 

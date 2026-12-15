@@ -67,7 +67,7 @@ function HomeTab({ snapshot }: { snapshot: DemoSnapshot | null }): ReactElement 
         <h1>An independent Qt app inside an Electron workspace</h1>
         <p>
           This shell does not imitate a native window with a WebView or a screenshot. It starts a
-          real <strong>qt-demo.exe</strong> process, waits for the process to report its HWND, and
+          real <strong>HQDFM.exe</strong> process, waits for the process to report its HWND, and
           then asks the Qt application to reparent its own top-level window into a Win32 child
           window that belongs to this Electron window.
         </p>

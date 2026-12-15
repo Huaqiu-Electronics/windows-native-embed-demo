@@ -1,4 +1,4 @@
-// app.rc -- version information for qt-demo.exe.
+// app.rc -- version information for HQDFM.exe.
 //
 // DPI awareness is configured at runtime in main.cpp (before the first HWND is
 // created) rather than through an embedded manifest; see docs/architecture.md.
@@ -17,11 +17,11 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName",      "Windows Native Embed Demo"
-            VALUE "FileDescription",  "Qt Widgets embedding target"
+            VALUE "FileDescription",  "HQDFM (Qt Widgets embedding target)"
             VALUE "FileVersion",      "0.1.0.0"
-            VALUE "InternalName",     "qt-demo"
-            VALUE "OriginalFilename", "qt-demo.exe"
-            VALUE "ProductName",      "Qt Embed Demo"
+            VALUE "InternalName",     "HQDFM"
+            VALUE "OriginalFilename", "HQDFM.exe"
+            VALUE "ProductName",      "HQDFM"
             VALUE "ProductVersion",   "0.1.0.0"
         END
     END

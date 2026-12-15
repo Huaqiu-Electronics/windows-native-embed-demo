@@ -62,7 +62,7 @@ if (-not $KeepScreenshots -and (Test-Path -LiteralPath $screenshots)) {
     Get-ChildItem -LiteralPath $screenshots -Filter '*.png' | Remove-Item -Force
 }
 
-$qtExe = Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe'
+$qtExe = Join-Path $root 'apps\qt-demo\build\bin\HQDFM.exe'
 if (-not (Test-Path -LiteralPath $qtExe)) { throw "missing $qtExe - run a full build first" }
 
 Write-Step 'Running the acceptance pass (--demo-autotest)'
@@ -92,7 +92,10 @@ $data = Get-Content -LiteralPath $report.FullName -Raw | ConvertFrom-Json
 # AC-15 can only be judged from outside: the shell has already exited, so any Qt
 # process still alive at this point was orphaned by the shutdown path.
 Write-Step 'Checking for orphaned Qt processes (AC-15)'
-$orphans = @(Get-Process -Name 'qt-demo' -ErrorAction SilentlyContinue)
+# The binary is HQDFM.exe now, so match on the full path: a real HQDFM install
+# running on the same machine must not be counted (or killed) as our orphan.
+$orphans = @(Get-Process -Name 'HQDFM' -ErrorAction SilentlyContinue |
+    Where-Object { try { $_.Path -eq $qtExe } catch { $false } })
 $orphanOk = $orphans.Count -eq 0
 $orphanDetail = @{
     orphanCount = $orphans.Count

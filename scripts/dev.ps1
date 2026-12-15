@@ -28,7 +28,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$env:DEMO_QT_EXE = if ($env:DEMO_QT_EXE) { $env:DEMO_QT_EXE } else { Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe' }
+$env:DEMO_QT_EXE = if ($env:DEMO_QT_EXE) { $env:DEMO_QT_EXE } else { Join-Path $root 'apps\qt-demo\build\bin\HQDFM.exe' }
 if (-not (Test-Path -LiteralPath $env:DEMO_QT_EXE)) {
     throw "missing Qt executable: $env:DEMO_QT_EXE (run pnpm build, or point DEMO_QT_EXE at your exe)"
 }
@@ -41,7 +41,7 @@ if (-not $SkipBuild) {
     $buildParams = @{}
     if ($QtDir) { $buildParams.QtDir = $QtDir }
     # 已经指定外部 Qt 程序时，不需要再构建 apps/qt-demo。
-    if ($env:DEMO_QT_EXE -ne (Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe')) {
+    if ($env:DEMO_QT_EXE -ne (Join-Path $root 'apps\qt-demo\build\bin\HQDFM.exe')) {
         $buildParams.SkipQt = $true
     }
     & (Join-Path $PSScriptRoot 'build.ps1') @buildParams

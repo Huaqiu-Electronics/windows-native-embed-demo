@@ -7,7 +7,7 @@
     Three things happen here, in order:
 
     1. Build (unless -SkipBuild).
-    2. A Qt runtime is laid out under artifacts/qt-runtime: qt-demo.exe plus every
+    2. A Qt runtime is laid out under artifacts/qt-runtime: HQDFM.exe plus every
        DLL and plugin windeployqt decides it needs. This folder is what the packaged
        app ships as <resources>/qt-demo.
     3. electron-builder assembles artifacts/packaged/win-unpacked, which is a
@@ -25,7 +25,13 @@
     Start the packaged app and verify the embedded window.
 
 .PARAMETER QtDir
-    Qt kit (Qt 6.5+ or Qt 5.15) to deploy from. Auto-detected when omitted.
+    Qt kit (Qt 5.15 by default, Qt 6.5+ accepted) to deploy from. Auto-detected when
+    omitted, matching the major version the executable was built against.
+
+.PARAMETER OpenSslDir
+    Folder holding libssl-1_1-x64.dll and libcrypto-1_1-x64.dll, laid out next to
+    HQDFM.exe so that token validation works under Qt 5 (no built-in TLS backend).
+    Defaults to DEMO_OPENSSL_DIR, then the Qt kit itself.
 
 .EXAMPLE
     pnpm package
@@ -36,12 +42,14 @@
 param(
     [switch]$SkipBuild,
     [switch]$SmokeTest,
-    [string]$QtDir = ''
+    [string]$QtDir = '',
+    [string]$OpenSslDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+if (-not [string]::IsNullOrWhiteSpace($OpenSslDir)) { $env:DEMO_OPENSSL_DIR = $OpenSslDir }
 
 function Write-Step([string]$text) {
     Write-Host ""
@@ -52,12 +60,13 @@ function Write-Ok([string]$text) {
     Write-Host "    $text" -ForegroundColor DarkGray
 }
 
-function Resolve-QtDir([string]$explicitDir) {
+function Resolve-QtDir([string]$explicitDir, [int]$PreferMajor = 0) {
     if (-not [string]::IsNullOrWhiteSpace($explicitDir)) {
         if (Test-Path -LiteralPath (Join-Path $explicitDir 'bin\windeployqt.exe')) { return $explicitDir }
         throw "QtDir '$explicitDir' does not contain bin\windeployqt.exe"
     }
-    foreach ($candidate in @($env:Qt6_DIR, $env:Qt5_DIR, $env:QTDIR)) {
+    $envOrder = if ($PreferMajor -eq 6) { @($env:Qt6_DIR, $env:Qt5_DIR, $env:QTDIR) } else { @($env:Qt5_DIR, $env:Qt6_DIR, $env:QTDIR) }
+    foreach ($candidate in $envOrder) {
         if (-not [string]::IsNullOrWhiteSpace($candidate)) {
             $trimmed = $candidate.TrimEnd('\')
             if (Test-Path -LiteralPath (Join-Path $trimmed 'bin\windeployqt.exe')) { return $trimmed }
@@ -79,12 +88,26 @@ function Resolve-QtDir([string]$explicitDir) {
                 }
             }
     }
+    # windeployqt must match the Qt major version the exe imports, otherwise it
+    # refuses the binary ("does not seem to be a Qt executable"), so the kit that
+    # built the exe wins over the Qt5-default preference.
+    $preferredMajor = if ($PreferMajor -eq 6) { 6 } else { 5 }
+    $otherMajor = if ($preferredMajor -eq 6) { 5 } else { 6 }
     $selected = @(
-        @($kits | Where-Object { $_.Major -eq 6 -and $_.Version -ge [version]'6.5' } | Sort-Object Version -Descending) +
-        @($kits | Where-Object { $_.Major -eq 5 -and $_.Version -ge [version]'5.15' } | Sort-Object Version -Descending)
+        @($kits | Where-Object { $_.Major -eq $preferredMajor } | Sort-Object Version -Descending) +
+        @($kits | Where-Object { $_.Major -eq $otherMajor } | Sort-Object Version -Descending)
     ) | Select-Object -First 1
     if ($null -ne $selected) { return $selected.Path }
-    throw 'Qt was not found. Install Qt 6.5+ (msvc2022_64) or Qt 5.15 (msvc2019_64), set Qt6_DIR / Qt5_DIR / QTDIR, or pass -QtDir <path>.'
+    throw 'Qt was not found. Install Qt 5.15 (msvc2019_64) or Qt 6.5+ (msvc2022_64), set Qt5_DIR / Qt6_DIR / QTDIR, or pass -QtDir <path>.'
+}
+
+# The Qt DLL an exe imports is stamped into its import table as plain ASCII, so a
+# byte scan is enough to tell which kit built it.
+function Get-QtMajorOf([string]$exePath) {
+    $ascii = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($exePath))
+    if ($ascii.Contains('Qt6Core.dll')) { return 6 }
+    if ($ascii.Contains('Qt5Core.dll')) { return 5 }
+    throw "$exePath does not import Qt5Core.dll or Qt6Core.dll - not a Qt executable"
 }
 
 $started = Get-Date
@@ -100,15 +123,17 @@ if (-not $SkipBuild) {
 
 # ---------------------------------------------------------- 2. Qt runtime layout
 Write-Step 'Laying out the redistributable Qt runtime'
-$qt = Resolve-QtDir $QtDir
-Write-Ok "Qt: $qt"
+
+$qtExe = Join-Path $root 'apps\qt-demo\build\bin\HQDFM.exe'
+if (-not (Test-Path -LiteralPath $qtExe)) { throw "missing $qtExe - run a full build first" }
+$qtMajor = Get-QtMajorOf $qtExe
+$qt = Resolve-QtDir $QtDir $qtMajor
+Write-Ok "Qt: $qt (exe imports Qt$qtMajor)"
 
 $runtimeDir = Join-Path $root 'artifacts\qt-runtime'
 if (Test-Path -LiteralPath $runtimeDir) { Remove-Item -LiteralPath $runtimeDir -Recurse -Force }
 New-Item -ItemType Directory -Path $runtimeDir -Force | Out-Null
 
-$qtExe = Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe'
-if (-not (Test-Path -LiteralPath $qtExe)) { throw "missing $qtExe - run a full build first" }
 Copy-Item -LiteralPath $qtExe -Destination $runtimeDir
 
 $env:PATH = (Join-Path $qt 'bin') + ';' + $env:PATH
@@ -117,12 +142,36 @@ $env:PATH = (Join-Path $qt 'bin') + ';' + $env:PATH
     '--no-system-d3d-compiler',
     '--no-opengl-sw',
     '--release',
-    (Join-Path $runtimeDir 'qt-demo.exe')
+    (Join-Path $runtimeDir 'HQDFM.exe')
 )
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed with exit code $LASTEXITCODE" }
 
 $qwindows = Join-Path $runtimeDir 'platforms\qwindows.dll'
 if (-not (Test-Path -LiteralPath $qwindows)) { throw "windeployqt did not deploy platforms\qwindows.dll into $runtimeDir" }
+
+# Qt 5 has no TLS backend of its own; without OpenSSL 1.1 next to the exe, token
+# validation ships as "TLS initialization failed" for the DFM team.
+if ($qtMajor -eq 5) {
+    $sslNames = @('libssl-1_1-x64.dll', 'libcrypto-1_1-x64.dll')
+    $sslSources = @(
+        $env:DEMO_OPENSSL_DIR,
+        (Join-Path $qt 'bin'),
+        (Join-Path $qt '..\..\Tools\OpenSSL\Win_x64\bin')
+    ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+    $sslCopied = $false
+    foreach ($source in $sslSources) {
+        $found = @($sslNames | ForEach-Object { Join-Path $source $_ } | Where-Object { Test-Path -LiteralPath $_ })
+        if ($found.Count -eq $sslNames.Count) {
+            foreach ($file in $found) { Copy-Item -LiteralPath $file -Destination $runtimeDir -Force }
+            Write-Ok "OpenSSL runtime copied from $source"
+            $sslCopied = $true
+            break
+        }
+    }
+    if (-not $sslCopied) {
+        Write-Warning 'Qt 5.15 needs OpenSSL 1.1 (libssl-1_1-x64.dll + libcrypto-1_1-x64.dll) next to HQDFM.exe; pass -OpenSslDir or set DEMO_OPENSSL_DIR. Until then the packaged app reports "TLS initialization failed" for token validation.'
+    }
+}
 $runtimeFiles = Get-ChildItem -LiteralPath $runtimeDir -Recurse -File
 $runtimeSize = [math]::Round((($runtimeFiles | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Ok "$($runtimeFiles.Count) files, $runtimeSize MB -> artifacts\qt-runtime"
@@ -147,7 +196,7 @@ $packagedExe = Join-Path $unpacked 'Native Embed Demo.exe'
 if (-not (Test-Path -LiteralPath $packagedExe)) { throw "expected $packagedExe" }
 foreach ($required in @(
     'resources\native\win32_host.node',
-    'resources\qt-demo\qt-demo.exe',
+    'resources\qt-demo\HQDFM.exe',
     'resources\qt-demo\platforms\qwindows.dll',
     'resources\app\dist\main\index.js',
     'resources\app\dist\index.html'

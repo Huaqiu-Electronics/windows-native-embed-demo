@@ -36,7 +36,7 @@ function Write-Step([string]$text) {
 }
 
 $electron = Join-Path $root 'node_modules\electron\dist\electron.exe'
-$qtExe = Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe'
+$qtExe = Join-Path $root 'apps\qt-demo\build\bin\HQDFM.exe'
 if (-not (Test-Path -LiteralPath $electron)) { throw 'electron is not installed' }
 if (-not (Test-Path -LiteralPath $qtExe)) { throw "missing $qtExe - run a full build first" }
 
@@ -220,7 +220,11 @@ try {
     Start-Sleep -Seconds 2
     if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
     if ($snapshot -and $snapshot.pid) { Stop-Process -Id ([int]$snapshot.pid) -Force -ErrorAction SilentlyContinue }
-    Get-Process -Name 'qt-demo' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    # The binary is HQDFM.exe now, so match on the full path: a real HQDFM install
+    # that happens to be running must never be swept up by this cleanup.
+    Get-Process -Name 'HQDFM' -ErrorAction SilentlyContinue |
+        Where-Object { try { $_.Path -eq $qtExe } catch { $false } } |
+        Stop-Process -Force -ErrorAction SilentlyContinue
     foreach ($coverPid in $coverPids) { Stop-Process -Id $coverPid -Force -ErrorAction SilentlyContinue }
     $env:DEMO_COMPOSITOR_MODE = $null
     $env:QT_DEMO_PAINT_MARKER = $null

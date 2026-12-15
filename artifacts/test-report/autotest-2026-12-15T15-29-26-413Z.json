@@ -1,7 +1,7 @@
 {
-  "startedAt": "2026-12-15T14:29:08.229Z",
-  "finishedAt": "2026-12-15T14:29:55.233Z",
-  "durationMs": 47004,
+  "startedAt": "2026-12-15T15:29:26.413Z",
+  "finishedAt": "2026-12-15T15:30:16.119Z",
+  "durationMs": 49706,
   "environment": {
     "electron": "38.8.6",
     "chrome": "140.0.7339.249",
@@ -9,7 +9,7 @@
     "platform": "win32",
     "arch": "x64",
     "osVersion": "10.0.26300",
-    "qtExecutable": "C:\\code\\windows-native-embed-demo\\apps\\qt-demo\\build\\bin\\qt-demo.exe",
+    "qtExecutable": "C:\\code\\windows-native-embed-demo\\apps\\qt-demo\\build\\bin\\HQDFM.exe",
     "addon": "C:\\code\\windows-native-embed-demo\\packages\\win32-host\\build\\Release\\win32_host.node",
     "screens": [
       {
@@ -38,7 +38,7 @@
         "electron": "38.8.6",
         "chrome": "140.0.7339.249",
         "node": "22.22.0",
-        "windowHwnd": "0x4C059E",
+        "windowHwnd": "0x391474",
         "windowBounds": {
           "x": 128,
           "y": 0,
@@ -56,8 +56,8 @@
       "ok": true,
       "detail": {
         "state": "READY",
-        "pid": 42696,
-        "qtHwnd": "0x0150112e",
+        "pid": 19496,
+        "qtHwnd": "0x001b12ee",
         "startedFromElectron": true
       },
       "screenshot": "artifacts\\screenshots\\02-qt-standalone-from-shell.png"
@@ -68,8 +68,8 @@
       "title": "Qt accepts the token and Gerber directory handed over by the web layer",
       "ok": true,
       "detail": {
-        "tokenStatus": "invalid",
-        "tokenDetail": "invalid: unauthorized",
+        "tokenStatus": "unavailable",
+        "tokenDetail": "unavailable: token validation: TLS initialization failed",
         "tokenSource": "launch",
         "tokenProvided": true,
         "userId": "1001",
@@ -101,13 +101,13 @@
       "ok": true,
       "detail": {
         "describe": {
-          "hwnd": "0x150112E",
+          "hwnd": "0x1B12EE",
           "alive": true,
-          "className": "Qt683QWindowOwnDCIcon",
-          "title": "Qt Demo Application",
+          "className": "Qt5152QWindowIcon",
+          "title": "HQDFM",
           "parentHwnd": "0x0",
           "ownerHwnd": "0x0",
-          "pid": 42696,
+          "pid": 19496,
           "visible": true,
           "enabled": true,
           "awareness": "per-monitor-v2",
@@ -115,16 +115,16 @@
           "style": "0x96CF0000",
           "exStyle": "0x00000100",
           "windowRect": {
-            "x": 0,
-            "y": 0,
-            "width": 1368,
-            "height": 997
+            "x": 411,
+            "y": 92,
+            "width": 1098,
+            "height": 807
           },
           "clientRect": {
             "x": 0,
             "y": 0,
-            "width": 1350,
-            "height": 950
+            "width": 1080,
+            "height": 760
           }
         },
         "note": "parentHwnd 0x0 == no parent, i.e. an ordinary top-level application window"
@@ -137,14 +137,14 @@
       "ok": true,
       "detail": {
         "state": "ATTACHED",
-        "hostHwnd": "0x320934",
-        "childHwnd": "0x0150112e",
+        "hostHwnd": "0x2E15B2",
+        "childHwnd": "0x001b12ee",
         "verification": {
-          "hostHwnd": "0x320934",
-          "childHwnd": "0x150112E",
+          "hostHwnd": "0x2E15B2",
+          "childHwnd": "0x1B12EE",
           "hostAlive": true,
           "childAlive": true,
-          "parentHwnd": "0x320934",
+          "parentHwnd": "0x2E15B2",
           "isChildOfHost": true,
           "isTopLevel": false,
           "windowRect": {
@@ -155,7 +155,7 @@
           },
           "awareness": "per-monitor-v2",
           "dpi": 120,
-          "className": "Qt683QWindowOwnDCIcon",
+          "className": "Qt5152QWindowIcon",
           "visible": true
         }
       },
@@ -219,16 +219,16 @@
       "detail": {
         "focus": {
           "focused": true,
-          "message": "focus moved to 0x150112E"
+          "message": "focus moved to 0x1B12EE"
         },
-        "expectedTarget": "0x0150112e",
+        "expectedTarget": "0x001b12ee",
         "lastQtEvent": "pong",
         "hitTest": {
-          "hwnd": "0x150112E",
-          "className": "Qt683QWindowOwnDCIcon",
+          "hwnd": "0x1B12EE",
+          "className": "Qt5152QWindowIcon",
           "isHost": false,
           "isChild": true,
-          "childHwnd": "0x150112E"
+          "childHwnd": "0x1B12EE"
         },
         "note": "Hit test proves routing only; actual clicks and keys are exercised interactively (see docs/test-report.md)."
       },
@@ -240,7 +240,7 @@
       "title": "Invalid native input reports a meaningful error",
       "ok": true,
       "detail": {
-        "hostHwnd": "0x320934",
+        "hostHwnd": "0x2E15B2",
         "errorMessage": "resize: unknown or destroyed host 0xDEADBEEF"
       }
     },
@@ -252,22 +252,22 @@
       "detail": {
         "state": "READY",
         "verification": {
-          "hostHwnd": "0x320934",
-          "childHwnd": "0x150112E",
+          "hostHwnd": "0x2E15B2",
+          "childHwnd": "0x1B12EE",
           "hostAlive": true,
           "childAlive": true,
           "parentHwnd": "0x0",
           "isChildOfHost": false,
           "isTopLevel": true,
           "windowRect": {
-            "x": 0,
-            "y": 0,
-            "width": 1368,
-            "height": 997
+            "x": 411,
+            "y": 92,
+            "width": 1098,
+            "height": 807
           },
           "awareness": "per-monitor-v2",
           "dpi": 120,
-          "className": "Qt683QWindowOwnDCIcon",
+          "className": "Qt5152QWindowIcon",
           "visible": true
         },
         "shellScreenshot": "artifacts\\screenshots\\07-qt-detached-shell.png"
@@ -282,11 +282,11 @@
       "detail": {
         "state": "ATTACHED",
         "verification": {
-          "hostHwnd": "0x320934",
-          "childHwnd": "0x150112E",
+          "hostHwnd": "0x2E15B2",
+          "childHwnd": "0x1B12EE",
           "hostAlive": true,
           "childAlive": true,
-          "parentHwnd": "0x320934",
+          "parentHwnd": "0x2E15B2",
           "isChildOfHost": true,
           "isTopLevel": false,
           "windowRect": {
@@ -297,7 +297,7 @@
           },
           "awareness": "per-monitor-v2",
           "dpi": 120,
-          "className": "Qt683QWindowOwnDCIcon",
+          "className": "Qt5152QWindowIcon",
           "visible": true
         }
       },
@@ -309,7 +309,7 @@
       "title": "The Gerber directory can be switched at runtime, and a bad one is rejected",
       "ok": true,
       "detail": {
-        "pid": 42696,
+        "pid": 19496,
         "launch": {
           "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a",
           "layerCount": 6,
@@ -373,16 +373,16 @@
       "title": "Qt modal dialog stays a real owned top-level window",
       "ok": true,
       "detail": {
-        "dialogHwnd": "0x01180dcc",
-        "ownerHwnd": "0x004c059e",
+        "dialogHwnd": "0x004e0dbe",
+        "ownerHwnd": "0x00391474",
         "ownerReport": {
-          "hwnd": "0x4C059E",
+          "hwnd": "0x391474",
           "alive": true,
           "className": "Chrome_WidgetWin_1",
           "title": "Native Embed Demo",
           "parentHwnd": "0x0",
           "ownerHwnd": "0x0",
-          "pid": 34780,
+          "pid": 16000,
           "visible": true,
           "enabled": true,
           "awareness": "per-monitor-aware",
@@ -402,37 +402,37 @@
             "height": 875
           }
         },
-        "mainQtHwnd": "0x0150112e",
+        "mainQtHwnd": "0x001b12ee",
         "ownerIsEmbeddedWindow": false,
         "ownerIsElectronWindow": true,
         "isPopup": true,
         "isChild": false,
         "expectedOwner": "a live top-level window: the Electron shell window once the Qt window is a child of the host, the Qt window itself when standalone",
         "describe": {
-          "hwnd": "0x1180DCC",
+          "hwnd": "0x4E0DBE",
           "alive": true,
-          "className": "Qt683QWindowIcon",
-          "title": "Qt Modal Dialog - Qt Demo Application",
-          "parentHwnd": "0x4C059E",
-          "ownerHwnd": "0x4C059E",
-          "pid": 42696,
+          "className": "Qt5152QWindowIcon",
+          "title": "Qt Modal Dialog - HQDFM",
+          "parentHwnd": "0x391474",
+          "ownerHwnd": "0x391474",
+          "pid": 19496,
           "visible": true,
           "enabled": true,
           "awareness": "per-monitor-v2",
           "dpi": 120,
           "style": "0x96CC0000",
-          "exStyle": "0x00000100",
+          "exStyle": "0x00000500",
           "windowRect": {
-            "x": 539,
-            "y": 268,
-            "width": 543,
-            "height": 297
+            "x": 604,
+            "y": 307,
+            "width": 438,
+            "height": 247
           },
           "clientRect": {
             "x": 0,
             "y": 0,
-            "width": 525,
-            "height": 250
+            "width": 420,
+            "height": 200
           }
         },
         "closed": true,
@@ -446,7 +446,7 @@
       "title": "Unexpected Qt termination does not crash Electron",
       "ok": true,
       "detail": {
-        "pidBefore": 42696,
+        "pidBefore": 19496,
         "state": "EXITED",
         "qtHwnd": null,
         "electronAlive": true
@@ -460,7 +460,7 @@
       "ok": true,
       "detail": {
         "state": "ATTACHED",
-        "pid": 1868
+        "pid": 41224
       },
       "screenshot": "artifacts\\screenshots\\10-restarted-and-reattached.png"
     },
@@ -470,8 +470,8 @@
       "title": "Electron shutdown leaves no orphaned Qt process",
       "ok": true,
       "detail": {
-        "orphanCount": 0,
         "policy": "terminate (default); DEMO_SHUTDOWN_POLICY=detach is also supported",
+        "orphanCount": 0,
         "pids": []
       },
       "error": null,
@@ -483,42 +483,42 @@
       "title": "Real mouse click and real keystrokes reach the embedded Qt widgets",
       "ok": true,
       "detail": {
-        "generatedAt": "2026-12-15T22:29:57.0767647+08:00",
+        "generatedAt": "2026-12-15T23:30:18.0177732+08:00",
         "checks": [
           {
             "name": "shell window is foreground before input",
             "ok": true,
             "detail": {
-              "foreground": "0x361230"
+              "foreground": "0x1213F2"
             }
           },
           {
             "name": "the click point belongs to the embedded Qt window",
             "ok": true,
             "detail": {
-              "className": "Qt683QWindowOwnDCIcon"
+              "className": "Qt5152QWindowIcon"
             }
           },
           {
             "name": "the Qt counter reacted to the click",
             "ok": true,
             "detail": {
-              "log": "[22:30:11] [info] [qt] [qt-demo] counter 1 (button clicked)"
+              "log": "[23:30:31] [info] [qt] [qt-demo] counter 1 (button clicked)"
             }
           },
           {
             "name": "keyboard focus moved into the embedded Qt window",
             "ok": true,
             "detail": {
-              "focusClassName": "Qt683QWindowOwnDCIcon"
+              "focusClassName": "Qt5152QWindowIcon"
             }
           },
           {
             "name": "the Qt text field received the keystrokes",
             "ok": true,
             "detail": {
-              "observedLength": 5,
-              "expectedLength": 5
+              "expectedLength": 5,
+              "observedLength": 5
             }
           }
         ],
@@ -537,11 +537,11 @@
       "title": "Token and Gerber directory cross the web -> Qt boundary and can be switched at runtime",
       "ok": true,
       "detail": {
-        "generatedAt": "2026-12-15T22:30:17.5462043+08:00",
+        "generatedAt": "2026-12-15T23:30:36.8757195+08:00",
         "fixtures": {
-          "missing": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\no-such-board",
+          "a": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a",
           "b": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b",
-          "a": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a"
+          "missing": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\no-such-board"
         },
         "expected": {
           "layersB": 4,
@@ -552,33 +552,33 @@
             "name": "Qt is attached after the launch",
             "ok": true,
             "detail": {
-              "pid": 16372,
-              "state": "ATTACHED"
+              "state": "ATTACHED",
+              "pid": 2260
             }
           },
           {
             "name": "the token was validated (not left as \"checking\")",
             "ok": true,
             "detail": {
+              "tokenStatus": "unavailable",
               "tokenSource": "launch",
-              "tokenDetail": "invalid: unauthorized",
-              "tokenStatus": "invalid"
+              "tokenDetail": "unavailable: token validation: TLS initialization failed"
             }
           },
           {
             "name": "a token that was never issued is not reported valid",
             "ok": true,
             "detail": {
-              "tokenStatus": "invalid"
+              "tokenStatus": "unavailable"
             }
           },
           {
             "name": "the Gerber directory reported back is the one that was sent",
             "ok": true,
             "detail": {
-              "source": "launch",
               "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a",
-              "ok": true
+              "ok": true,
+              "source": "launch"
             }
           },
           {
@@ -586,6 +586,7 @@
             "ok": true,
             "detail": {
               "layerCount": 6,
+              "expected": 6,
               "layers": [
                 {
                   "file": "board-B_Cu.gbl",
@@ -623,24 +624,23 @@
                   "kind": "drill",
                   "bytes": 144
                 }
-              ],
-              "expected": 6
+              ]
             }
           },
           {
             "name": "the Qt session strip was updated with the verdict and the directory",
             "ok": true,
             "detail": {
-              "line": "[22:30:23] [info] [qt] [qt-demo] ui session strip token=invalid gerber=C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a layers=6 source=launch"
+              "line": "[23:30:42] [info] [qt] [qt-demo] ui session strip token=unavailable gerber=C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a layers=6 source=launch"
             }
           },
           {
             "name": "the runtime switch kept the same process",
             "ok": true,
             "detail": {
-              "pidAfter": 16372,
-              "pidBefore": 16372,
-              "state": "ATTACHED"
+              "state": "ATTACHED",
+              "pidBefore": 2260,
+              "pidAfter": 2260
             }
           },
           {
@@ -665,8 +665,8 @@
             "ok": true,
             "detail": {
               "layerCount": 4,
-              "gerberOk": true,
-              "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b"
+              "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b",
+              "gerberOk": true
             }
           },
           {

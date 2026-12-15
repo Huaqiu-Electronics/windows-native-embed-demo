@@ -76,7 +76,7 @@ if (-not $NoBuild) {
     if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed with exit code $LASTEXITCODE" }
 }
 
-$qtExe = Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe'
+$qtExe = Join-Path $root 'apps\qt-demo\build\bin\HQDFM.exe'
 if (-not (Test-Path -LiteralPath $qtExe)) { throw "missing $qtExe - run a full build first" }
 
 function Find-Ffmpeg {

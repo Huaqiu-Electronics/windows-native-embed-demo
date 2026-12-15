@@ -227,7 +227,7 @@ QFrame* MakeCard(const QString& title, QWidget* content, QWidget* parent = nullp
 }  // namespace
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-  setWindowTitle(QStringLiteral("Qt Demo Application"));
+  setWindowTitle(QStringLiteral("HQDFM"));
   resize(1080, 760);
 
   embedding_ = new NativeEmbedding(this);
@@ -1239,10 +1239,10 @@ void MainWindow::updateEmbeddingStatus() {
   if (attached) {
     embeddingLabel_->setText(QStringLiteral("Embedded · host %1")
                                  .arg(HexHandle(embedding_->hostHandle())));
-    setWindowTitle(QStringLiteral("Qt Demo Application — Embedded"));
+    setWindowTitle(QStringLiteral("HQDFM — Embedded"));
   } else {
     embeddingLabel_->setText(QStringLiteral("Standalone top-level window"));
-    setWindowTitle(QStringLiteral("Qt Demo Application"));
+    setWindowTitle(QStringLiteral("HQDFM"));
   }
   if (detachButton_ != nullptr) {
     detachButton_->setEnabled(attached);

@@ -32,7 +32,7 @@ const BUTTONS: ButtonSpec[] = [
   {
     action: 'launch',
     label: 'Launch Qt',
-    title: 'Start qt-demo.exe as an independent process',
+    title: 'Start HQDFM.exe as an independent process',
     variant: 'primary',
     enabled: (snapshot, busy) => !busy && snapshot.pid === null,
   },

@@ -104,7 +104,7 @@ pnpm build:fast       # 推荐：只构建原生插件 + Electron Shell，跳过
 ```
 
 - `pnpm build:fast`：等价于 `build.ps1 -SkipQt`，构建 `packages/win32-host` 和 `apps/electron-shell`，配合 `DEMO_QT_EXE` 使用外部 Qt 程序时用这个。
-- `pnpm build`：完整构建，额外编译 `apps/qt-demo`，需要本机安装 Qt 6.5+ 或 5.15；只在要用自带 demo 时需要。
+- `pnpm build`：完整构建，额外编译 `apps/qt-demo`，需要本机安装 Qt 5.15（默认）或 6.5+；只在要用自带 demo 时需要。
 - 构建产物：
   - `packages/win32-host/build/Release/win32_host.node`
   - `apps/electron-shell/dist/main/index.js`
@@ -128,7 +128,7 @@ pnpm dev -- -SkipBuild
 
 | 变量 | 作用 |
 | --- | --- |
-| `DEMO_QT_EXE` | 指定要启动的 Qt 程序，替代默认的 `apps/qt-demo/build/bin/qt-demo.exe` |
+| `DEMO_QT_EXE` | 指定要启动的 Qt 程序，替代默认的 `apps/qt-demo/build/bin/HQDFM.exe` |
 | `DEMO_QT_NO_CONTROL` | 第三方程序没有 stdin 控制通道，跳过 `ready` 握手，启动后直接显示宿主 |
 | `DSH_EMBED_HOST` | 由 shell 自动注入，宿主 HWND，Qt 补丁据此完成嵌入 |
 | `DSH_EMBED_TITLE` | 可选，按窗口标题过滤要嵌入的窗口 |

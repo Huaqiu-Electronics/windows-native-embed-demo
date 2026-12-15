@@ -21,7 +21,7 @@ Chromium/Windows behaviours the design had to work *with* rather than fight.
                                      ▲
                                      │ stdin/stdout, JSON Lines (UTF-8, one object per line)
                                      ▼
-┌──────────────────────────── Qt process (qt-demo.exe) ────────────────────────┐
+┌─────────────────────────── Qt process (HQDFM.exe) ────────────────────────────┐
 │  QApplication → MainWindow (top-level, then reparented)                       │
 │  NativeEmbedding → SetParent/detach, style bookkeeping, repaint recovery      │
 │  ControlChannel → reader thread → GUI thread dispatch                         │
@@ -356,7 +356,7 @@ Rules that matter:
   hides the host *before* the UI can reuse a dead handle; a new launch is always allowed.
 * Shutdown follows `DEMO_SHUTDOWN_POLICY`: `terminate` (default) quits Qt and force-kills after
   2 s; `detach` first returns the window to standalone. `killRemainingProcesses()` is the last
-  safety net, and `scripts/test.ps1` verifies independently that no `qt-demo` process survived.
+  safety net, and `scripts/test.ps1` verifies independently that no `HQDFM` process from the build tree survived.
 
 ## 10. Protocol
 
@@ -404,7 +404,7 @@ artifacts/packaged/win-unpacked/
 └── resources/
     ├── app/                    dist bundles (asar disabled: app:// streams files from disk)
     ├── native/win32_host.node  Node-API addon
-    └── qt-demo/                qt-demo.exe + windeployqt runtime (Qt6*.dll, platforms/, styles/, …)
+    └── qt-demo/                HQDFM.exe + windeployqt runtime (Qt5*.dll, platforms/, styles/, …)
 ```
 
 `main/paths.ts` resolves exactly these two packaged locations when `app.isPackaged` is true, and

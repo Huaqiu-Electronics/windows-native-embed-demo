@@ -54,15 +54,15 @@ Write-Check 'CMake' ($null -ne $cmake) ($(if ($cmake) { (& cmake --version | Sel
 $ninja = Get-Command ninja -ErrorAction SilentlyContinue
 
 # --------------------------------------------------------------------------- Qt
-# Qt 6.5+ is what the app targets; Qt 5.15 is also accepted. The CMake side and
-# scripts/build.ps1 repeat the same preference order.
+# Qt 5.15 is the default (the DFM team's toolchain); Qt 6.5+ is accepted too. The
+# CMake side and scripts/build.ps1 repeat the same preference order.
 function Resolve-Qt([string]$explicitDir) {
     if (-not [string]::IsNullOrWhiteSpace($explicitDir)) {
         if (Test-Path -LiteralPath (Join-Path $explicitDir 'lib\cmake\Qt6\Qt6Config.cmake')) { return $explicitDir.TrimEnd('\') }
         if (Test-Path -LiteralPath (Join-Path $explicitDir 'lib\cmake\Qt5\Qt5Config.cmake')) { return $explicitDir.TrimEnd('\') }
         return ''
     }
-    foreach ($candidate in @($env:Qt6_DIR, $env:Qt5_DIR, $env:QTDIR)) {
+    foreach ($candidate in @($env:Qt5_DIR, $env:Qt6_DIR, $env:QTDIR)) {
         if (-not [string]::IsNullOrWhiteSpace($candidate)) {
             $trimmed = $candidate.TrimEnd('\')
             if (Test-Path -LiteralPath (Join-Path $trimmed 'lib\cmake\Qt6\Qt6Config.cmake')) { return $trimmed }
@@ -88,15 +88,15 @@ function Resolve-Qt([string]$explicitDir) {
             }
     }
     $selected = @(
-        @($kits | Where-Object { $_.Major -eq 6 -and $_.Version -ge [version]'6.5' } | Sort-Object Version -Descending) +
-        @($kits | Where-Object { $_.Major -eq 5 -and $_.Version -ge [version]'5.15' } | Sort-Object Version -Descending)
+        @($kits | Where-Object { $_.Major -eq 5 -and $_.Version -ge [version]'5.15' } | Sort-Object Version -Descending) +
+        @($kits | Where-Object { $_.Major -eq 6 -and $_.Version -ge [version]'6.5' } | Sort-Object Version -Descending)
     ) | Select-Object -First 1
     if ($null -ne $selected) { return $selected.Path }
     return ''
 }
 
 $qt = Resolve-Qt $QtDir
-Write-Check 'Qt (x64 MSVC kit)' (-not [string]::IsNullOrWhiteSpace($qt)) ($(if ($qt) { $qt } else { 'not found — install Qt 6.5+ or Qt 5.15, set Qt6_DIR/Qt5_DIR or pass -QtDir' })) -Fatal
+Write-Check 'Qt (x64 MSVC kit)' (-not [string]::IsNullOrWhiteSpace($qt)) ($(if ($qt) { $qt } else { 'not found — install Qt 5.15 or Qt 6.5+, set Qt5_DIR/Qt6_DIR or pass -QtDir' })) -Fatal
 
 $widgets = ''
 if ($qt) {
@@ -131,7 +131,7 @@ if ($addonOk) {
 }
 Write-Check 'Native addon' $addonOk $addonDetail
 
-$qtExe = Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe'
+$qtExe = Join-Path $root 'apps\qt-demo\build\bin\HQDFM.exe'
 Write-Check 'Qt application' (Test-Path -LiteralPath $qtExe) ($(if (Test-Path -LiteralPath $qtExe) { 'built' } else { 'not built yet — pnpm build' }))
 
 $shellMain = Join-Path $root 'apps\electron-shell\dist\main\index.js'

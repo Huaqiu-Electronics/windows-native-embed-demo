@@ -39,7 +39,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 $electron = Join-Path $root 'node_modules\electron\dist\electron.exe'
-$qtExe = Join-Path $root 'apps\qt-demo\build\bin\qt-demo.exe'
+$qtExe = Join-Path $root 'apps\qt-demo\build\bin\HQDFM.exe'
 if (-not (Test-Path -LiteralPath $electron)) { throw 'run "pnpm install" first' }
 if (-not (Test-Path -LiteralPath $qtExe)) { throw 'run "pnpm build" first' }
 
