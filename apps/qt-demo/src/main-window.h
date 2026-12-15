@@ -2,8 +2,12 @@
 
 #pragma once
 
+#include <QJsonObject>
 #include <QMainWindow>
 #include <QString>
+
+#include "gerber-catalog.h"
+#include "token-validator.h"
 
 class QLabel;
 class QLineEdit;
@@ -12,6 +16,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QTimer;
 class QDialog;
+class QScrollArea;
 class QWidget;
 class GlPreview;
 class NativeEmbedding;
@@ -29,6 +34,17 @@ class MainWindow : public QMainWindow {
   // Used by the control channel (via main.cpp). Both are GUI-thread operations.
   bool attachToHost(const QString& hostHwnd, QString* error);
   bool detachFromHost(QString* error);
+
+  // The DSH session handed over at launch: a token to establish the business
+  // context and a Gerber directory to open. Neither is trusted: the token is
+  // validated against the service and the path is scanned before it is shown.
+  void applyLaunchSession(const QString& token, const QString& userId,
+                          const QString& gerberPath);
+
+  // Runtime Gerber switch (HQDFM-LITE §4.3). Returns false and leaves the previously
+  // loaded set in place when the new path is unusable; the caller still gets a
+  // report describing what was rejected.
+  bool openGerberPath(const QString& path, QString* error);
 
   void appendEvent(const QString& message);
   void updateEmbeddingStatus();
@@ -52,6 +68,11 @@ class MainWindow : public QMainWindow {
   void detachRequested();      // user pressed "Detach" inside the Qt UI
   void shutdownRequested();    // user pressed "Close" inside the Qt UI
 
+  // One complete session report, ready to be written to the control channel. The
+  // object carries its own `type` (`session-report` / `gerber-opened`); the token
+  // itself is never part of it.
+  void sessionReported(const QJsonObject& message);
+
  protected:
   void closeEvent(QCloseEvent* event) override;
   void moveEvent(QMoveEvent* event) override;
@@ -70,11 +91,20 @@ class MainWindow : public QMainWindow {
   void takeKeyboardFocus(const QString& reason);
   void repaintAll();
   void buildUi();
+  QWidget* buildSessionCard();
   void applyTheme();
   void tick();
   void openDemoDialog();
   void bumpCounter(int delta);
-  void validateToken();
+
+  // Session bookkeeping.
+  void setTokenStatus(const QString& status, const QString& detail);
+  void startTokenValidation(const QString& origin);
+  void updateSessionUi();
+  void reportSession(const QString& type);
+  QJsonObject sessionJson(const QString& type) const;
+  static QString elideMiddle(const QString& text, int limit);
+  static QString statusColour(const QString& status);
 
   NativeEmbedding* embedding_ = nullptr;
 
@@ -87,16 +117,45 @@ class MainWindow : public QMainWindow {
   GlPreview* glPreview_ = nullptr;
   QLineEdit* nameInput_ = nullptr;
   QPlainTextEdit* notes_ = nullptr;
-  QLineEdit* tokenInput_ = nullptr;
-  QLabel* tokenStatusLabel_ = nullptr;
   QListWidget* eventList_ = nullptr;
-  QPushButton* validateTokenButton_ = nullptr;
   QPushButton* detachButton_ = nullptr;
   QPushButton* plusButton_ = nullptr;
   QTimer* timer_ = nullptr;
+  // The workspace is shorter than the content once the host resizes the window, so
+  // the page scrolls. The widget trace has to follow that offset, otherwise the
+  // "physical" coordinates it prints describe a scroll position that no longer
+  // exists by the time an input test clicks them.
+  QScrollArea* scrollArea_ = nullptr;
   // Opt-in screenshot marker (QT_DEMO_PAINT_MARKER): a magenta square that proves
   // Qt's pixels actually reached the screen, not just Qt's backing store.
   QWidget* paintMarker_ = nullptr;
+
+  // One-line session strip, always visible above the fold: the two facts the host
+  // needs to see without scrolling are "is my token accepted" and "which Gerber
+  // directory are you actually looking at".
+  QLabel* sessionStatusLabel_ = nullptr;
+  QLabel* sessionPathLabel_ = nullptr;
+  QLabel* sessionMetaLabel_ = nullptr;
+
+  // Detail card (below the fold, next to the layer list).
+  QLabel* sessionTokenLabel_ = nullptr;
+  QLabel* sessionTokenDetailLabel_ = nullptr;
+  QLabel* sessionUserLabel_ = nullptr;
+  QLabel* sessionGerberLabel_ = nullptr;
+  QLabel* sessionGerberMeta_ = nullptr;
+  QListWidget* layerList_ = nullptr;
+  QPushButton* revalidateButton_ = nullptr;
+
+  AuthValidator* validator_ = nullptr;
+
+  QString sessionToken_;                    // never displayed, never logged
+  QString sessionUserId_;
+  bool tokenProvided_ = false;
+  QString tokenSource_ = QStringLiteral("none");     // launch | runtime | none
+  QString tokenStatus_ = QStringLiteral("not-supplied");
+  QString tokenDetail_ = QStringLiteral("no token supplied by the host");
+  GerberCatalog gerber_;
+  QString gerberSource_ = QStringLiteral("none");    // launch | runtime | none
 
   qint64 startedAt_ = 0;
   int counter_ = 0;

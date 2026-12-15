@@ -1,0 +1,13 @@
+G04 HQDFM LITE integration fixture - panel outline - not a real board*
+%TF.FileFunction,Profile,NP*%
+%FSLAX46Y46*%
+%MOMM*%
+%ADD10C,0.100000*%
+G01*
+D10*
+X0Y0D02*
+X30000000Y0D01*
+X30000000Y15000000D01*
+X0Y15000000D01*
+X0Y0D01*
+M02*

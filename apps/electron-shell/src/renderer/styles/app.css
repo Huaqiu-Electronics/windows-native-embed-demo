@@ -253,6 +253,101 @@ button {
   border-radius: 10px;
 }
 
+/* ------------------------------------------------------------- DSH session */
+
+.session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+}
+
+.session__label {
+  color: var(--text-dim);
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.session__input {
+  height: 26px;
+  padding: 0 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  user-select: text;
+}
+
+.session__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.session__input--token {
+  width: 190px;
+}
+
+.session__input--path {
+  flex: 1 1 260px;
+  min-width: 180px;
+}
+
+.session__button {
+  height: 26px;
+  padding: 0 10px;
+  background: #1d222a;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: default;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.session__button:hover:not(:disabled) {
+  background: #262d38;
+  border-color: #3b4552;
+}
+
+.session__button:disabled {
+  color: var(--text-faint);
+  background: #16191f;
+  border-color: #20252d;
+}
+
+/* What Qt reported back. Colour is a status, not decoration. */
+.session__verdict {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session__verdict--good {
+  color: var(--ok);
+}
+
+.session__verdict--warn {
+  color: var(--warn);
+}
+
+.session__verdict--bad {
+  color: var(--error);
+}
+
 .toolbar__group {
   display: flex;
   gap: 6px;

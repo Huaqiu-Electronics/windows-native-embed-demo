@@ -5,23 +5,25 @@ can be asserted from inside the application is asserted by the demo's own pass
 (`--demo-autotest`); everything that cannot is checked by a script that stands outside the
 process, and the report says which is which.
 
-**Result: all criteria demonstrated.** 17/17 steps — the 15 in-app steps, plus AC-15
-(orphan check, judged after the shell exits) and a second AC-09 step that presses a real
-mouse button and types real keystrokes into the embedded Qt window.
+**Result: all criteria demonstrated.** 20/20 steps — the 17 in-app steps, plus AC-15
+(orphan check, judged after the shell exits), a second AC-09 step that presses a real mouse
+button and types real keystrokes into the embedded Qt window, and an AC-21/22 step that
+drives the session hand-off through the renderer instead of the runtime API.
 
 | | |
 | --- | --- |
-| Date | 2026-12-06 |
-| Automated pass | 17/17, ~45 s wall clock |
-| Report file | `artifacts/test-report/autotest-2026-12-05T17-28-15-965Z.json` |
+| Date | 2026-12-15 |
+| Automated pass | 20/20, ~50 s wall clock |
+| Report file | `artifacts/test-report/autotest-2026-12-15T14-29-08-229Z.json` |
 | Real-input check | 5/5, `artifacts/test-report/input-check.json` |
+| Session check (web path) | 11/11, `artifacts/test-report/session-check.json` |
 | Packaged build | PASS — smoke test reached `ATTACHED` |
 | DPI matrix | 4/4, `artifacts/test-report/dpi-scaling.json` |
 | Compositor matrix | 4 modes, first frame + 30 s soak, `artifacts/test-report/gpu-matrix.json` (see `docs/gpu-experiment.md`) |
 | Mode C repeatability | 6 runs, `artifacts/test-report/gpu-mode-c-repeat.json` |
 | Window lifecycle | A and B, 4/4 each: `presentation-A.json`, `presentation-B.json`; mode C recorded for contrast in `presentation-C.json` |
 | DOM WebGL + Qt OpenGL | A and B, 5/5 each: `gl-coexist-A.json`, `gl-coexist-B.json` |
-| Screenshots | `artifacts/screenshots/01..13`, `dpi-100/125/150/200`, `gpu-mode-A/B/C/D` (+ `-soak`), `lifecycle-A/B-*`, `gl-A/B-*` |
+| Screenshots | `artifacts/screenshots/01..16`, `dpi-100/125/150/200`, `gpu-mode-A/B/C/D` (+ `-soak`), `lifecycle-A/B/C-*`, `gl-A/B-*` |
 
 ## 1. Environment
 
@@ -55,8 +57,9 @@ DirectComposition — usually presents nothing at all, and is not even determini
 ```
 pnpm install
 pnpm build
-pnpm test          # 17 acceptance steps, screenshots, exit code 0
+pnpm test          # 20 acceptance steps, screenshots, exit code 0
 pnpm input-check   # real mouse click + real keystrokes into the embedded window
+pnpm session-check # token + Gerber directory handed over from the renderer, then switched
 pnpm dpi           # 100 / 125 / 150 / 200 % matrix
 pnpm gpu-matrix    # A/B/C/D compositor profiles: visibility, GPU features, benchmarks, 30 s soak
 pnpm presentation-check -- -Mode B   # minimize / occlusion / tab / resize, judged from pixels
@@ -66,10 +69,11 @@ pnpm package -- -SmokeTest
 ```
 
 `pnpm test` deletes the previous screenshots, runs the in-app pass, checks AC-15 from
-outside, runs the real-input check, and exits `0` (all pass), `2` (a criterion failed) or
-`1` (the run could not be executed). The app owns the pass/fail verdict; the scripts only
-append their own findings to the same report, so console and document cannot drift apart.
-`-SkipInputCheck` leaves the external input step out (useful on a locked desktop).
+outside, runs the real-input check, then the session check through the renderer, and exits
+`0` (all pass), `2` (a criterion failed) or `1` (the run could not be executed). The app owns
+the pass/fail verdict; the scripts only append their own findings to the same report, so
+console and document cannot drift apart. `-SkipInputCheck` leaves the external input step
+out (useful on a locked desktop), `-SkipSessionCheck` leaves the web-layer session step out.
 
 ## 3. Coverage map
 
@@ -95,11 +99,15 @@ append their own findings to the same report, so console and document cannot dri
 | AC-18 Meaningful native errors | PASS | in-app | `resize: unknown or destroyed host 0xDEADBEEF` |
 | AC-19 Modal dialogs and context menus | PASS | in-app (dialog) + manual (menu) | dialog `0x112082A`, style `0x96CC0000`, owner = shell `0x680DE4`, `12-qt-modal-dialog.png` |
 | AC-20 Buildable and runnable as documented | PASS | packaged smoke test | `state=ATTACHED`, `11-packaged-app.png` |
+| AC-21 Token + Gerber directory handed over by the web layer | PASS | in-app + external (`scripts/session-check.ps1`) | `token invalid · invalid: unauthorized`, `gerber-a` 6 layers / 1 other file, `14-session-launch.png` |
+| AC-22 Gerber directory switched at runtime | PASS | in-app + external | same PID, `gerber-b` 4 layers / 717 B from `runtime`, bad path → `missing` while `gerber-b` stays loaded, `15-session-runtime-gerber.png` |
 
 Four criteria are asserted inside a neighbouring step rather than in a step of their own:
 AC-05 inside AC-04 (`GetParent` is the same call), AC-10 across AC-09 and the external
 input check, AC-17 inside AC-16 (same snapshot, different monitor configuration), and AC-15
-outside the process entirely.
+outside the process entirely. AC-21/AC-22 are judged twice on purpose: once in-app (runtime
+API, the way preload calls it) and once through `window.embedApi` in the renderer, so a break
+in the renderer → preload → IPC chain cannot hide behind a green in-app step.
 
 ## 4. What each step actually proves
 
@@ -393,6 +401,32 @@ it must live in the strip above the workspace rectangle (§4.1 of the architectu
 is coexistence, not a frame-rate benchmark of large WebGL content next to a large GL child. And
 the sampled window (1.2 s) measures "still animating", not frame pacing: 84 Qt frames and ~220
 DOM frames per sample are consistent with the 165 Hz panel and Qt's 16 ms timer, nothing more.
+
+### 4.14 DSH session hand-off (AC-21, AC-22)
+
+This is the `docs/HQDFM-LITE.md` hand-off, driven end to end through the real channels
+(`docs/session-protocol.md`). Two independent runs make the same claims from two doors:
+
+| Claim | In-app (AC-21/22) | Through the renderer (`pnpm session-check`) |
+| --- | --- | --- |
+| token accepted as an argument and validated | `tokenStatus=invalid`, `tokenDetail=invalid: unauthorized`, `tokenSource=launch` | same |
+| never-issued token is never reported valid | `tokenStatus !== 'valid'` asserted | same |
+| Gerber directory echoed back verbatim | `gerberPath = …\tests\fixtures\gerber-a`, `gerberSource=launch`, `gerberOk=true` | same |
+| directory contents classified | 6 layers + `otherFileCount=1` (`README.txt`), 1213 B; every reported file exists on disk and the unreported ones are exactly the "other" ones | 6 layers, same files |
+| Qt's own UI says the same thing | `ui session strip token=invalid gerber=…\gerber-a layers=6 source=launch` in Qt's trace | same line, matched against `snapshot.session` |
+| runtime switch keeps the process | `pid` unchanged, `gerberSource=runtime`, 4 layers / 717 B | `pidBefore == pidAfter` |
+| a bad path is refused, the old set stays | `error=missing: …does not exist`, `gerberPath` still `gerber-b`, `layerCount` still 4 | same, after `openGerber('…\no-such-board')` |
+
+The token in both runs is `dsh-e2e-not-a-real-token` (24 chars). That is intentional: the
+failure mode worth catching is a placeholder being reported as **valid**, not the happy path
+with a real credential — and a real credential must never be committed to a fixture.
+`unavailable` is accepted alongside `invalid` so the check does not turn a network outage
+into a false "token is bad" verdict.
+
+What the token assertion deliberately does *not* cover: the `valid` branch (a real token was
+never run through this pass), and token refresh. Both are DSH's side of §3.1.
+
+![Session handed over at launch and switched at runtime](../artifacts/screenshots/16-session-runtime-gerber.png)
 
 ## 5. Known limitations
 
@@ -876,6 +910,33 @@ looks for ffmpeg in `FLICKER_FFMPEG`, on `PATH`, or in the JianyingPro bundle.
 Two things it does not prove: that a *different* host (a page that animates continuously, a
 different Chromium version) stays clean — the gate measures this shell — and that GPU page
 compositing would behave, which it would not (§5.4).
+
+### 6.17 The input test aimed at a page that had scrolled
+
+Adding the DSH session strip and card pushed the Qt window's content past the workspace
+height, so the Qt page became scrollable. The real-input check then failed in a way that
+pointed at the wrong subsystem: the click point still belonged to `Qt683QWindowOwnDCIcon`
+(so "clicks are being routed" passed), the counter simply never incremented, and typing at
+the text field's coordinates went nowhere — which reads like broken input plumbing, not a
+test-aiming problem.
+
+The coordinates were not stale in the sense of "measured once at startup": the trace is
+re-printed 250 ms after every resize, and `widget->mapTo(this, …)` includes the scroll
+offset. The offset itself moved *after* that trace — the page ends up scrolled to the bottom
+once its content exceeds the viewport, and the trace kept describing the offset that existed
+when it was printed. Adding `widget scroll offset=… content=… viewport=…` to the trace made
+it visible in one run: `offset=0` on the passing run, `offset≈148` (`content − viewport`) on
+the failing one, with identical `local=` values.
+
+The fix is to stop treating the offset as a constant of the window: the trace is now also
+emitted from `QScrollBar::valueChanged`, so any scroll re-publishes the coordinates, and the
+offset itself is logged next to them. `pnpm input-check` went back to 5/5 with the same
+widget geometry, and AC-09 with it.
+
+What this does not change: the demo window is still taller than the workspace it is embedded
+in at the default window size, so the pane scrolls. That is a deliberate trade (the session
+detail and the layer list have to live somewhere); the page simply must be honest about
+where its widgets are, which is what the trace now is.
 
 ## 7. Answer to the final engineering question (§19)
 

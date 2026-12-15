@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-07T01:39:07.0886437+08:00",
+  "generatedAt": "2026-12-15T22:19:33.1227333+08:00",
   "mode": "A",
   "baseline": "artifacts/screenshots/lifecycle-A-before.png",
   "scenarios": [
     {
       "scenario": "minimize",
       "verdict": "clean",
-      "lostArea": -0.0033,
+      "lostArea": 0.0028,
       "diff": {
-        "samples": 53176,
-        "changedFraction": 0.0158,
-        "markerFraction": 0.0042,
-        "darkFraction": 0.9088,
+        "samples": 46920,
+        "changedFraction": 0.0119,
+        "markerFraction": 0.0048,
+        "darkFraction": 0.9387,
         "blackFraction": 0.0,
-        "contentFraction": 0.0304
+        "contentFraction": 0.035
       },
       "state": {
         "state": "ATTACHED",
@@ -23,20 +23,20 @@
           "expose restore: repaint requested, host raised, hit Qt683QWindowOwnDCIcon"
         ]
       },
-      "foreground": "0x7094E",
+      "foreground": "0x27059E",
       "screenshot": "artifacts/screenshots/lifecycle-A-after-minimize.png"
     },
     {
       "scenario": "occlusion",
       "verdict": "clean",
-      "lostArea": -0.0099,
+      "lostArea": 0.0,
       "diff": {
-        "samples": 53176,
-        "changedFraction": 0.015,
-        "markerFraction": 0.0042,
-        "darkFraction": 0.9088,
+        "samples": 46920,
+        "changedFraction": 0.0209,
+        "markerFraction": 0.0048,
+        "darkFraction": 0.9386,
         "blackFraction": 0.0,
-        "contentFraction": 0.0306
+        "contentFraction": 0.0351
       },
       "state": {
         "state": "ATTACHED",
@@ -46,20 +46,20 @@
           "expose restore: repaint requested, host raised, hit Qt683QWindowOwnDCIcon"
         ]
       },
-      "foreground": "0x7094E",
+      "foreground": "0x27059E",
       "screenshot": "artifacts/screenshots/lifecycle-A-after-occlusion.png"
     },
     {
       "scenario": "tab",
       "verdict": "clean",
-      "lostArea": -0.0033,
+      "lostArea": 0.0028,
       "diff": {
-        "samples": 53176,
-        "changedFraction": 0.0053,
-        "markerFraction": 0.0042,
-        "darkFraction": 0.9087,
+        "samples": 46920,
+        "changedFraction": 0.0082,
+        "markerFraction": 0.0048,
+        "darkFraction": 0.9388,
         "blackFraction": 0.0,
-        "contentFraction": 0.0304
+        "contentFraction": 0.035
       },
       "state": {
         "state": "ATTACHED",
@@ -69,20 +69,20 @@
           "expose restore: repaint requested, host raised, hit Qt683QWindowOwnDCIcon"
         ]
       },
-      "foreground": "0x7094E",
+      "foreground": "0x27059E",
       "screenshot": "artifacts/screenshots/lifecycle-A-after-tab.png"
     },
     {
       "scenario": "resize",
       "verdict": "clean",
-      "lostArea": -0.0099,
+      "lostArea": -0.0028,
       "diff": {
-        "samples": 53176,
-        "changedFraction": 0.0086,
-        "markerFraction": 0.0042,
-        "darkFraction": 0.9087,
+        "samples": 46920,
+        "changedFraction": 0.0209,
+        "markerFraction": 0.0048,
+        "darkFraction": 0.9386,
         "blackFraction": 0.0,
-        "contentFraction": 0.0306
+        "contentFraction": 0.0352
       },
       "state": {
         "state": "ATTACHED",
@@ -92,7 +92,7 @@
           "expose restore: repaint requested, host raised, hit Qt683QWindowOwnDCIcon"
         ]
       },
-      "foreground": "0x7094E",
+      "foreground": "0x27059E",
       "screenshot": "artifacts/screenshots/lifecycle-A-after-resize.png"
     }
   ]

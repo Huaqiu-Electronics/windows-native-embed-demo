@@ -39,6 +39,8 @@ set(QT_DEMO_SOURCES
     src/main.cpp
     src/main-window.cpp
     src/main-window.h
+    src/gerber-catalog.cpp
+    src/gerber-catalog.h
     src/gl-preview.cpp
     src/gl-preview.h
     src/native-embedding.cpp
@@ -56,11 +58,11 @@ add_executable(qt-demo WIN32 ${QT_DEMO_SOURCES} resources/app.rc)
 
 if(QT_DEMO_QT_MAJOR EQUAL 6)
     target_link_libraries(qt-demo PRIVATE Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets
-        Qt6::Network user32 dwmapi imm32)
+        Qt6::Network user32 dwmapi imm32 shell32)
 else()
     # Qt 5 has no separate OpenGLWidgets module: QOpenGLWidget lives in QtWidgets.
     target_link_libraries(qt-demo PRIVATE Qt5::Widgets Qt5::OpenGL
-        Qt5::Network user32 dwmapi imm32)
+        Qt5::Network user32 dwmapi imm32 shell32)
 endif()
 
 target_compile_definitions(qt-demo PRIVATE

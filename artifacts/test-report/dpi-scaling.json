@@ -1,6 +1,5 @@
 {
   "method": "Chromium --force-device-scale-factor for the renderer, real per-monitor DPI for the host window; native size follows the renderer ratio",
-  "generatedAt": "2026-12-07T01:35:21.4751293+08:00",
   "limitation": "Single physical display; a real per-monitor transition (moving the window between two differently scaled screens) is not reproducible here.",
   "results": [
     {
@@ -8,10 +7,10 @@
       "rendererDevicePixelRatio": 1,
       "hostScaleFactor": 1.25,
       "hostDpi": 120,
-      "childClient": "1250x475",
-      "hostClient": "1250x475",
-      "expectedHostClient": "1250x475",
-      "workspaceCss": "1250x475",
+      "childClient": "1250x423",
+      "hostClient": "1250x423",
+      "expectedHostClient": "1250x423",
+      "workspaceCss": "1250x423",
       "geometryMatches": true,
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-100.png"
@@ -21,10 +20,10 @@
       "rendererDevicePixelRatio": 1.25,
       "hostScaleFactor": 1.25,
       "hostDpi": 120,
-      "childClient": "1563x543",
-      "hostClient": "1563x543",
-      "expectedHostClient": "1562x542",
-      "workspaceCss": "1250x434",
+      "childClient": "1563x478",
+      "hostClient": "1563x478",
+      "expectedHostClient": "1562x478",
+      "workspaceCss": "1250x382",
       "geometryMatches": true,
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-125.png"
@@ -34,10 +33,10 @@
       "rendererDevicePixelRatio": 1.5,
       "hostScaleFactor": 1.25,
       "hostDpi": 120,
-      "childClient": "1877x447",
-      "hostClient": "1877x447",
-      "expectedHostClient": "1876x447",
-      "workspaceCss": "1251x298",
+      "childClient": "1877x371",
+      "hostClient": "1877x371",
+      "expectedHostClient": "1876x370",
+      "workspaceCss": "1251x247",
       "geometryMatches": true,
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-150.png"
@@ -47,13 +46,14 @@
       "rendererDevicePixelRatio": 2,
       "hostScaleFactor": 1.25,
       "hostDpi": 120,
-      "childClient": "1860x186",
-      "hostClient": "1860x186",
-      "expectedHostClient": "1860x186",
-      "workspaceCss": "930x93",
+      "childClient": "1860x44",
+      "hostClient": "1860x44",
+      "expectedHostClient": "1860x44",
+      "workspaceCss": "930x22",
       "geometryMatches": true,
       "ok": true,
       "screenshot": "artifacts/screenshots/dpi-200.png"
     }
-  ]
+  ],
+  "generatedAt": "2026-12-15T22:18:36.7773037+08:00"
 }

@@ -2,9 +2,10 @@
 // native host, Qt process) and exposes it to the renderer over a small,
 // explicitly validated IPC surface.
 
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import * as path from 'node:path';
 
+import { readDshCredentials } from './dsh-session';
 import { syncHqdfmLoginToken } from './hqdfm-login';
 import { LifecycleMachine } from './lifecycle';
 import { QtEvent, QtProcess } from './qt-process';
@@ -13,6 +14,7 @@ import { WindowManager } from './window-manager';
 import {
   CompositorInfo,
   DemoSnapshot,
+  GerberLayerInfo,
   GpuInfo,
   HostInitResult,
   IPC,
@@ -22,13 +24,88 @@ import {
   LogSource,
   QtGlInfo,
   RendererCommand,
+  SessionInfo,
+  SessionInput,
+  SessionSource,
+  SessionTokenStatus,
   TabId,
   WorkspaceBounds,
 } from '../shared/types';
 
 const MAX_LOG_ENTRIES = 400;
 const HEX_HWND = /^0x[0-9A-Fa-f]{1,16}$/;
-const AWAITABLE = new Set(['ready', 'attached', 'detached', 'pong', 'dialog-opened', 'dialog-closed']);
+const AWAITABLE = new Set([
+  'ready',
+  'attached',
+  'detached',
+  'pong',
+  'dialog-opened',
+  'dialog-closed',
+  'gerber-opened',
+]);
+
+const TOKEN_STATUSES: SessionTokenStatus[] = [
+  'not-supplied',
+  'checking',
+  'valid',
+  'invalid',
+  'unavailable',
+];
+const SOURCES: SessionSource[] = ['launch', 'runtime', 'none'];
+
+function nonEmpty(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function countOf(value: unknown): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+function parseLayers(raw: unknown): GerberLayerInfo[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const layers: GerberLayerInfo[] = [];
+  for (const entry of raw) {
+    if (entry === null || typeof entry !== 'object') {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const file = nonEmpty(record.file);
+    if (file === null) {
+      continue;
+    }
+    layers.push({
+      file,
+      layer: nonEmpty(record.layer) ?? '?',
+      kind: nonEmpty(record.kind) ?? 'other',
+      bytes: countOf(record.bytes),
+    });
+  }
+  return layers;
+}
+
+/** The state before Qt has reported anything: "no session yet", not "empty board". */
+function emptySession(): SessionInfo {
+  return {
+    tokenStatus: 'not-supplied',
+    tokenDetail: 'no token supplied by the host',
+    tokenProvided: false,
+    tokenSource: 'none',
+    userId: null,
+    gerberPath: null,
+    gerberSource: 'none',
+    gerberOk: false,
+    layerCount: 0,
+    fileCount: 0,
+    otherFileCount: 0,
+    totalBytes: 0,
+    layers: [],
+    error: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
 
 export type ShutdownPolicy = 'terminate' | 'detach';
 
@@ -63,6 +140,10 @@ export class DemoRuntime {
   #gpu: GpuInfo | null;
   // 第三方 Qt 程序（如 HQDFM）没有 stdin/stdout 控制通道，启动后不握手 `ready`。
   #controlChannel: boolean;
+  // DSH 侧的会话输入：token 只在这里存活，不写日志、不进入快照。
+  #sessionInput: { token: string | null; userId: string | null; gerberPath: string | null };
+  // Qt 侧回传的会话结果（token 判定 + 已加载的 Gerber 目录）。
+  #session: SessionInfo = emptySession();
 
   constructor(options: {
     windows: WindowManager;
@@ -77,6 +158,14 @@ export class DemoRuntime {
     this.#compositor = options.compositor;
     this.#gpu = options.gpu;
     this.#controlChannel = process.env.DEMO_QT_NO_CONTROL !== '1';
+    // The environment is the "host already knows the session" case: useful for the
+    // automated checks, and it mirrors the fact that DSH has the credentials before
+    // it ever starts the tool.
+    this.#sessionInput = {
+      token: nonEmpty(process.env.DEMO_DSH_TOKEN),
+      userId: nonEmpty(process.env.DEMO_DSH_USER_ID),
+      gerberPath: nonEmpty(process.env.DEMO_GERBER_PATH),
+    };
 
     this.machine.on('transition', (record) => {
       this.log(
@@ -157,6 +246,7 @@ export class DemoRuntime {
               featureStatus: { ...(app.getGPUFeatureStatus() as unknown as Record<string, string>) },
             },
       qtGl: this.#qtGl,
+      session: this.#session,
       log: this.#log.slice(-120),
       error: this.#error,
     };
@@ -252,6 +342,8 @@ export class DemoRuntime {
 
     this.#busy = true;
     this.#error = null;
+    // A new process starts with no session; the old report describes a dead child.
+    this.#session = emptySession();
     try {
       this.#setState('STARTING', 'launch requested');
 
@@ -276,7 +368,7 @@ export class DemoRuntime {
           `hqdfm login: ${hqdfmLogin.status} (${hqdfmLogin.detail})`
         );
       }
-      const pid = this.qt.start(this.#qtExecutable, [], {
+      const pid = this.qt.start(this.#qtExecutable, this.#launchArguments(), {
         DSH_EMBED_HOST: hostHwnd,
         QT_ENABLE_HIGHDPI_SCALING: '1',
       });
@@ -399,7 +491,18 @@ export class DemoRuntime {
       this.windows.raiseHost();
       // Proof that the workspace rectangle belongs to Qt and not to the web
       // content that shares it: this is the question Windows answers on click.
-      const hit = this.windows.hitTestHost();
+      //
+      // The raise is asynchronous, and Chromium re-raises its content window when the
+      // page relayouts after the workspace is resized, so a hit-test taken in the same
+      // tick can legitimately report the web content even though the 500 ms guard puts
+      // the host back on top a moment later. Ask again after a beat instead of recording
+      // a transient state as the answer.
+      let hit = this.windows.hitTestHost();
+      for (let attempt = 0; attempt < 3 && !(hit.isChild || hit.isHost); attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        this.windows.raiseHost();
+        hit = this.windows.hitTestHost();
+      }
       this.log(
         hit.isChild || hit.isHost ? 'info' : 'warn',
         'native',
@@ -538,6 +641,197 @@ export class DemoRuntime {
       this.#fail('ping', error);
     }
     return this.snapshot();
+  }
+
+  /**
+   * The launch handshake (docs/HQDFM-LITE.md §3.2): token, user id and an optional
+   * Gerber directory travel as an argument *array*, never as a shell string, so a
+   * path may contain spaces and Chinese characters. The token is never logged --
+   * only whether one was supplied, and by whom.
+   */
+  #launchArguments(): string[] {
+    const args: string[] = [];
+    let token = this.#sessionInput.token;
+    let userId = this.#sessionInput.userId;
+    if (token === null) {
+      // §3.1: DSH owns the account. If the user did not type a token into the
+      // session bar, reuse the one the shell's own login already produced.
+      const credentials = readDshCredentials();
+      if (credentials !== null) {
+        token = credentials.token;
+        userId = userId ?? credentials.userId;
+        this.log(
+          'info',
+          'electron',
+          `session token taken from ${credentials.source} (userId ${credentials.userId})`
+        );
+      }
+    }
+    if (token !== null) {
+      args.push('--dsh-token', token);
+    }
+    if (userId !== null) {
+      args.push('--dsh-user-id', userId);
+    }
+    if (this.#sessionInput.gerberPath !== null) {
+      args.push('--gerber-path', this.#sessionInput.gerberPath);
+    }
+    this.log(
+      'info',
+      'electron',
+      `session launch: token=${token === null ? 'absent' : 'provided'} ` +
+        `user=${userId ?? '-'} gerber=${this.#sessionInput.gerberPath ?? '-'}`
+    );
+    return args;
+  }
+
+  /** Stores what the web layer wants the next launch to carry (§3.2). */
+  setSession(input: SessionInput): DemoSnapshot {
+    const merge = (next: string | null | undefined, previous: string | null): string | null => {
+      if (next === undefined) {
+        return previous;
+      }
+      const trimmed = (next ?? '').trim();
+      return trimmed.length > 0 ? trimmed : null;
+    };
+    this.#sessionInput = {
+      token: merge(input.token, this.#sessionInput.token),
+      userId: merge(input.userId, this.#sessionInput.userId),
+      gerberPath: merge(input.gerberPath, this.#sessionInput.gerberPath),
+    };
+    this.log(
+      'info',
+      'electron',
+      `session input: token=${this.#sessionInput.token === null ? 'absent' : 'provided'} ` +
+        `user=${this.#sessionInput.userId ?? '-'} gerber=${this.#sessionInput.gerberPath ?? '-'}`
+    );
+    this.#broadcast();
+    return this.snapshot();
+  }
+
+  /**
+   * Runtime Gerber switch (§4.3): the same process, a different set of files. The
+   * reply is Qt's `gerber-opened` event, which carries either the new layer list or
+   * the rejected path plus the one that is still loaded.
+   */
+  async openGerber(gerberPath: string): Promise<DemoSnapshot> {
+    const target = gerberPath.trim();
+    if (target.length === 0) {
+      this.log('warn', 'electron', 'open-gerber ignored: empty path');
+      return this.snapshot();
+    }
+    if (!this.qt.isRunning()) {
+      this.log('warn', 'electron', 'open-gerber ignored: Qt is not running');
+      return this.snapshot();
+    }
+    if (!this.#controlChannel) {
+      this.log('warn', 'electron', 'open-gerber ignored: this Qt program has no control channel');
+      return this.snapshot();
+    }
+
+    const previous = this.#sessionInput.gerberPath;
+    try {
+      this.#sessionInput.gerberPath = target;
+      if (!this.qt.send({ type: 'open-gerber', path: target })) {
+        throw new Error('could not write open-gerber to Qt stdin');
+      }
+      const event = await this.#waitFor('gerber-opened', 10000);
+      if (event.ok === true) {
+        this.log(
+          'info',
+          'qt',
+          `gerber switched: ${countOf(event.layerCount)} layers from ${String(event.gerberPath ?? target)}`
+        );
+      } else {
+        // §4.3: a rejected switch leaves the previous set loaded, so that is what
+        // the next launch must carry too -- otherwise the pane and the arguments
+        // would disagree after a restart.
+        this.#sessionInput.gerberPath = previous;
+        this.log(
+          'warn',
+          'qt',
+          `gerber rejected: ${String(event.error ?? 'unknown')} ` +
+            `${String(event.errorMessage ?? '')} (still showing ${String(event.keptPath ?? '-')})`
+        );
+      }
+    } catch (error) {
+      this.#fail('open-gerber', error);
+    }
+    return this.snapshot();
+  }
+
+  /** Native directory picker; the renderer never sees a filesystem API. */
+  async pickGerberDir(): Promise<string | null> {
+    const window = this.#renderer;
+    if (window === null || window.isDestroyed()) {
+      return null;
+    }
+    const result = await dialog.showOpenDialog(window, {
+      title: 'Choose a Gerber directory',
+      properties: ['openDirectory'],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return null;
+    }
+    return result.filePaths[0];
+  }
+
+  /**
+   * `session-report` (launch handshake, possibly twice: "checking" then the verdict)
+   * and `gerber-opened` (runtime switch) share one shape. Only fields Qt actually
+   * sent are applied; a rejected switch keeps the layers that are still loaded so
+   * the UI never claims an empty workspace.
+   */
+  #applySessionEvent(event: QtEvent): void {
+    const ok = event.ok !== false;
+    const tokenStatusRaw = event.tokenStatus;
+    const tokenStatus =
+      typeof tokenStatusRaw === 'string' && TOKEN_STATUSES.includes(tokenStatusRaw as SessionTokenStatus)
+        ? (tokenStatusRaw as SessionTokenStatus)
+        : this.#session.tokenStatus;
+    const tokenSourceRaw = event.tokenSource;
+    const tokenSource =
+      typeof tokenSourceRaw === 'string' && SOURCES.includes(tokenSourceRaw as SessionSource)
+        ? (tokenSourceRaw as SessionSource)
+        : this.#session.tokenSource;
+    const gerberSourceRaw = event.gerberSource;
+    const gerberSource =
+      ok && typeof gerberSourceRaw === 'string' && SOURCES.includes(gerberSourceRaw as SessionSource)
+        ? (gerberSourceRaw as SessionSource)
+        : this.#session.gerberSource;
+
+    const error = ok
+      ? null
+      : `${nonEmpty(event.error) ?? 'error'}: ${nonEmpty(event.errorMessage) ?? ''}`.trim();
+
+    this.#session = {
+      tokenStatus,
+      tokenDetail: nonEmpty(event.tokenDetail) ?? this.#session.tokenDetail,
+      tokenProvided: event.tokenProvided === true,
+      tokenSource,
+      userId: nonEmpty(event.userId),
+      gerberPath: ok ? nonEmpty(event.gerberPath) : this.#session.gerberPath,
+      gerberSource,
+      gerberOk: ok ? event.gerberOk === true : this.#session.gerberOk,
+      layerCount: ok ? countOf(event.layerCount) : this.#session.layerCount,
+      fileCount: ok ? countOf(event.fileCount) : this.#session.fileCount,
+      otherFileCount: ok ? countOf(event.otherFileCount) : this.#session.otherFileCount,
+      totalBytes: ok ? countOf(event.totalBytes) : this.#session.totalBytes,
+      layers: ok ? parseLayers(event.layers) : this.#session.layers,
+      error,
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (ok) {
+      this.log(
+        'info',
+        'qt',
+        `session: token ${this.#session.tokenStatus} · ${this.#session.layerCount} layers · ` +
+          `${this.#session.gerberPath ?? '-'} (${this.#session.gerberSource})`
+      );
+    } else {
+      this.log('warn', 'qt', `gerber rejected: ${error}`);
+    }
   }
 
   /**
@@ -760,6 +1054,10 @@ export class DemoRuntime {
       case 'ready':
       case 'closed':
         break;
+      case 'session-report':
+      case 'gerber-opened':
+        this.#applySessionEvent(event);
+        break;
       default:
         this.log('info', 'qt', `event '${event.type}'`);
         break;
@@ -844,6 +1142,29 @@ function assertBounds(value: unknown): WorkspaceBounds {
 
 const TABS: TabId[] = ['home', 'qt', 'another'];
 
+/** Every field is optional and every field may be null (meaning "clear it"). */
+function assertSessionInput(value: unknown): SessionInput {
+  if (value === null || typeof value !== 'object') {
+    throw new TypeError('session input must be an object');
+  }
+  const candidate = value as Record<string, unknown>;
+  const input: SessionInput = {};
+  for (const field of ['token', 'userId', 'gerberPath'] as const) {
+    if (!(field in candidate)) {
+      continue;
+    }
+    const raw = candidate[field];
+    if (raw !== null && typeof raw !== 'string') {
+      throw new TypeError(`session.${field} must be a string or null`);
+    }
+    if (typeof raw === 'string' && raw.length > 4096) {
+      throw new RangeError(`session.${field} is too long`);
+    }
+    input[field] = raw as string | null;
+  }
+  return input;
+}
+
 function assertTab(value: unknown): TabId {
   if (typeof value !== 'string' || !TABS.includes(value as TabId)) {
     throw new TypeError(`tab must be one of ${TABS.join(', ')}`);
@@ -866,6 +1187,14 @@ export function registerIpc(runtime: DemoRuntime): void {
   ipcMain.handle(IPC.restart, () => runtime.restart());
   ipcMain.handle(IPC.terminate, () => runtime.terminate());
   ipcMain.handle(IPC.ping, () => runtime.ping());
+  ipcMain.handle(IPC.setSession, (_event, input: unknown) => runtime.setSession(assertSessionInput(input)));
+  ipcMain.handle(IPC.openGerber, (_event, gerberPath: unknown) => {
+    if (typeof gerberPath !== 'string') {
+      throw new TypeError('gerberPath must be a string');
+    }
+    return runtime.openGerber(gerberPath);
+  });
+  ipcMain.handle(IPC.pickGerberDir, () => runtime.pickGerberDir());
   ipcMain.handle(IPC.setActiveTab, (_event, tab: unknown) => runtime.setActiveTab(assertTab(tab)));
 
   ipcMain.handle(IPC.windowMinimize, () => {

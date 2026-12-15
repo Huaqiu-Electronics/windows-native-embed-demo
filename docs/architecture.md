@@ -92,6 +92,14 @@ creates or reuses the host, so clicking Attach during startup behaves like click
 Once the child exists, the host raises itself (`RaiseToTop`) so it sits above Chromium's
 web-content window (§6).
 
+Startup order matters for the session hand-off: `main()` parses the wide-character command
+line, then `applyLaunchSession()` runs *before* `ready` is written, so the first frame the
+workspace shows already carries `token: …` and `gerber: …` instead of flashing an empty
+strip that fills in a moment later (`docs/session-protocol.md`). Token validation is
+deliberately *not* part of that order: it is asynchronous and reports twice (`checking`,
+then the verdict), because a synchronous 10 s request would freeze the embedded window and
+the shell would see a hung child process.
+
 `detach()` is the mirror image: hide through Qt, `SetParent(child, nullptr)`, restore the
 original flags/geometry through Qt (not by hand — Qt's cache must stay correct), show, raise,
 activate, `SWP_FRAMECHANGED`.
@@ -364,6 +372,15 @@ Electron → Qt: `attach {parentHwnd}`, `detach`, `ping`, `dialog`, `close-dialo
 `expose` is the one notification the shell invents rather than forwards: it carries no reply,
 because the caller has nothing to wait for (§5.1). `pong` carries liveness plus the GL state, so
 one round trip serves both the "is it alive" and the "is it still animating" question (§4.1).
+
+Two more messages carry the DSH session (`docs/session-protocol.md`): `open-gerber {path}`
+inbound, and `session-report` / `gerber-opened` outbound. They differ from the messages above
+in one way worth noting here: the *token* never travels on this channel after launch. It
+arrives as a command-line argument, lives inside `MainWindow::sessionToken_`, and only the
+verdict (`tokenStatus`, `tokenDetail`) is ever written back — so a renderer that watches the
+event log cannot read a credential out of it. The startup reply is sent twice on purpose,
+first as `checking` and then with the verdict, because an honest "I am still validating" is
+better than a UI that shows nothing for the length of a network round trip.
 
 The reader is a dedicated thread; dispatch happens on the GUI thread via
 `QMetaObject::invokeMethod(Qt::QueuedConnection)`, so a slow frame can never block the Qt event

@@ -1,0 +1,14 @@
+G04 HQDFM LITE integration fixture - top copper - not a real board*
+%TF.FileFunction,Copper,L1,Top*%
+%TF.Part,Single*%
+%FSLAX46Y46*%
+%MOMM*%
+%ADD10C,0.250000*%
+%ADD11R,1.000000X0.600000*%
+G01*
+D10*
+X1000000Y1000000D03*
+X1200000Y1000000D03*
+D11*
+X1000000Y1200000D03*
+M02*

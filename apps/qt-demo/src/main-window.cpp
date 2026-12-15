@@ -16,14 +16,19 @@
 #include "native-embedding.h"
 #include "token-validator.h"
 
+#include <QAbstractItemView>
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
@@ -35,9 +40,9 @@
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QScrollBar>
 #include <QTimer>
 #include <QVBoxLayout>
-#include <QWidget>
 #include <QWidget>
 
 namespace {
@@ -130,6 +135,26 @@ QLabel#embeddingLabel {
   color: #F0B429;
   font-weight: 600;
 }
+QFrame#sessionStrip {
+  background: #12141A;
+  border: 1px solid #2A2F38;
+  border-left: 3px solid #2F6BFF;
+  border-radius: 6px;
+}
+QLabel#sessionStatus, QLabel#sessionPath, QLabel#sessionMeta {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 12px;
+}
+QLabel#sessionStatus {
+  color: #8A90A0;
+  font-weight: 600;
+}
+QLabel#sessionPath {
+  color: #C9CEDA;
+}
+QLabel#sessionMeta {
+  color: #8A90A0;
+}
 QPushButton {
   background: #262B34;
   border: 1px solid #343B47;
@@ -207,6 +232,26 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
   embedding_ = new NativeEmbedding(this);
   startedAt_ = QDateTime::currentMSecsSinceEpoch();
+
+  // The token check is asynchronous on purpose: the shell may hand over a token
+  // while the pane is on screen, and a ten-second DNS timeout must not freeze the
+  // embedded window (or the host, which would see a hung child).
+  validator_ = new AuthValidator(this);
+  connect(validator_, &AuthValidator::finished, this,
+          [this](const AuthValidationResult& result) {
+            const QString status =
+                result.status == AuthValidationResult::Status::Valid
+                    ? QStringLiteral("valid")
+                    : result.status == AuthValidationResult::Status::Invalid
+                          ? QStringLiteral("invalid")
+                          : QStringLiteral("unavailable");
+            setTokenStatus(status, result.describe());
+            appendEvent(QStringLiteral("Token validation: %1").arg(result.describe()));
+            ControlChannel::logDiagnostic(
+                QStringLiteral("token validate result=%1").arg(result.describe()));
+            updateSessionUi();
+            reportSession(QStringLiteral("session-report"));
+          });
 
   // Application-wide so a click on any child widget (not just the window itself)
   // is enough to pull keyboard focus into the embedded Qt UI.
@@ -305,6 +350,29 @@ void MainWindow::buildUi() {
   subtitle->setObjectName(QStringLiteral("subtitleLabel"));
   subtitle->setWordWrap(true);
   outer->addWidget(subtitle);
+
+  // ---- DSH session strip ---------------------------------------------------
+  // Placed above everything else and kept to one line on purpose: "did the host's
+  // token survive validation" and "which Gerber directory am I showing" are the
+  // two answers a user must be able to see without scrolling the workspace.
+  auto* sessionStrip = new QFrame(root);
+  sessionStrip->setObjectName(QStringLiteral("sessionStrip"));
+  auto* stripLayout = new QHBoxLayout(sessionStrip);
+  stripLayout->setContentsMargins(12, 6, 12, 6);
+  stripLayout->setSpacing(12);
+
+  sessionStatusLabel_ = new QLabel(QStringLiteral("token: not-supplied"), sessionStrip);
+  sessionStatusLabel_->setObjectName(QStringLiteral("sessionStatus"));
+  sessionPathLabel_ = new QLabel(QStringLiteral("gerber: (none)"), sessionStrip);
+  sessionPathLabel_->setObjectName(QStringLiteral("sessionPath"));
+  sessionPathLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  sessionMetaLabel_ = new QLabel(QStringLiteral("waiting for the host"), sessionStrip);
+  sessionMetaLabel_->setObjectName(QStringLiteral("sessionMeta"));
+
+  stripLayout->addWidget(sessionStatusLabel_);
+  stripLayout->addWidget(sessionPathLabel_, 1);
+  stripLayout->addWidget(sessionMetaLabel_);
+  outer->addWidget(sessionStrip);
 
   // ---- top row: clock / counter / embedding -------------------------------
   auto* topRow = new QHBoxLayout();
@@ -411,32 +479,10 @@ void MainWindow::buildUi() {
   inputLayout->addWidget(selectionLabel_);
   outer->addWidget(MakeCard(QStringLiteral("TEXT INPUT"), inputContent));
 
-  // ---- token validation ---------------------------------------------------
-  // 同步调用远程权威验证；网络故障显示 unavailable，而不是误判为 invalid。
-  tokenInput_ = new QLineEdit();
-  tokenInput_->setPlaceholderText(
-      QStringLiteral("Paste an access token to validate against eda.cn…"));
-  validateTokenButton_ = new QPushButton(QStringLiteral("Validate"));
-  connect(validateTokenButton_, &QPushButton::clicked, this, &MainWindow::validateToken);
-  tokenStatusLabel_ = new QLabel(QStringLiteral("No validation requested yet."), nullptr);
-  tokenStatusLabel_->setObjectName(QStringLiteral("hintLabel"));
-  tokenStatusLabel_->setWordWrap(true);
-  tokenStatusLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-
-  auto* tokenRow = new QWidget();
-  auto* tokenRowLayout = new QHBoxLayout(tokenRow);
-  tokenRowLayout->setContentsMargins(0, 0, 0, 0);
-  tokenRowLayout->setSpacing(8);
-  tokenRowLayout->addWidget(tokenInput_, 1);
-  tokenRowLayout->addWidget(validateTokenButton_);
-
-  auto* tokenContent = new QWidget();
-  auto* tokenLayout = new QVBoxLayout(tokenContent);
-  tokenLayout->setContentsMargins(0, 0, 0, 0);
-  tokenLayout->setSpacing(4);
-  tokenLayout->addWidget(tokenRow);
-  tokenLayout->addWidget(tokenStatusLabel_);
-  outer->addWidget(MakeCard(QStringLiteral("TOKEN VALIDATION"), tokenContent));
+  // ---- DSH session detail --------------------------------------------------
+  // Everything above the fold is one line; the detail belongs next to the layer
+  // list because "which files did you actually accept" is a list, not a sentence.
+  outer->addWidget(buildSessionCard());
 
   // ---- notes + events -----------------------------------------------------
   auto* splitRow = new QHBoxLayout();
@@ -499,6 +545,18 @@ void MainWindow::buildUi() {
   scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
   scroll->setWidget(root);
   setCentralWidget(scroll);
+  scrollArea_ = scroll;
+
+  // The acceptance script clicks the widgets at the coordinates this trace prints.
+  // Those coordinates include the scroll offset, so any scroll moves them: re-trace
+  // when the offset changes, or the printed position is a snapshot of a page that
+  // has since been scrolled.
+  connect(scroll->verticalScrollBar(), &QScrollBar::valueChanged, this,
+          [this](int) { traceWidgets(); });
+
+  // The strip starts out saying "no session yet"; nothing else touches it until the
+  // host hands one over.
+  updateSessionUi();
 }
 
 void MainWindow::applyTheme() {
@@ -532,22 +590,291 @@ void MainWindow::bumpCounter(int delta) {
       QStringLiteral("counter %1 (button clicked)").arg(counter_));
 }
 
-void MainWindow::validateToken() {
-  const QString token = tokenInput_->text().trimmed();
-  tokenStatusLabel_->setText(QStringLiteral("Validating…"));
-  validateTokenButton_->setEnabled(false);
+// ---------------------------------------------------------------------------
+// DSH session: token + Gerber directory handed over by the host
+// ---------------------------------------------------------------------------
 
-  // The token itself never goes into the log; only its length does.
+QString MainWindow::statusColour(const QString& status) {
+  if (status == QLatin1String("valid")) {
+    return QStringLiteral("#3DDC97");
+  }
+  if (status == QLatin1String("invalid")) {
+    return QStringLiteral("#FF8A8A");
+  }
+  if (status == QLatin1String("unavailable")) {
+    return QStringLiteral("#F0B429");
+  }
+  if (status == QLatin1String("checking")) {
+    return QStringLiteral("#7FB2FF");
+  }
+  return QStringLiteral("#8A90A0");
+}
+
+QString MainWindow::elideMiddle(const QString& text, int limit) {
+  if (limit <= 1 || text.size() <= limit) {
+    return text;
+  }
+  const int head = (limit - 1) * 2 / 3;
+  const int tail = limit - 1 - head;
+  return text.left(head) + QStringLiteral("…") + text.right(tail);
+}
+
+QWidget* MainWindow::buildSessionCard() {
+  auto* content = new QWidget();
+  auto* layout = new QVBoxLayout(content);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(6);
+
+  // Row 1: token verdict + who the token belongs to + a re-check button. The token
+  // itself is deliberately absent -- the spec forbids exposing it to ordinary UI.
+  auto* tokenRow = new QHBoxLayout();
+  tokenRow->setSpacing(8);
+  sessionTokenLabel_ = new QLabel(QStringLiteral("not-supplied"), nullptr);
+  sessionTokenLabel_->setObjectName(QStringLiteral("embeddingLabel"));
+  sessionTokenDetailLabel_ = new QLabel(QStringLiteral("no token supplied by the host"), nullptr);
+  sessionTokenDetailLabel_->setObjectName(QStringLiteral("hintLabel"));
+  sessionTokenDetailLabel_->setWordWrap(true);
+  sessionTokenDetailLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  sessionUserLabel_ = new QLabel(QStringLiteral("user —"), nullptr);
+  sessionUserLabel_->setObjectName(QStringLiteral("hintLabel"));
+  revalidateButton_ = new QPushButton(QStringLiteral("Re-check"), nullptr);
+  revalidateButton_->setEnabled(false);
+  connect(revalidateButton_, &QPushButton::clicked, this,
+          [this]() { startTokenValidation(QStringLiteral("ui")); });
+
+  tokenRow->addWidget(sessionTokenLabel_);
+  tokenRow->addWidget(sessionUserLabel_);
+  tokenRow->addWidget(sessionTokenDetailLabel_, 1);
+  tokenRow->addWidget(revalidateButton_);
+  layout->addLayout(tokenRow);
+
+  // Row 2: the directory as received, verbatim, plus what it resolves to.
+  sessionGerberLabel_ = new QLabel(QStringLiteral("(none)"), nullptr);
+  sessionGerberLabel_->setObjectName(QStringLiteral("sessionPath"));
+  sessionGerberLabel_->setWordWrap(true);
+  sessionGerberLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  sessionGerberMeta_ = new QLabel(QStringLiteral("waiting for the host"), nullptr);
+  sessionGerberMeta_->setObjectName(QStringLiteral("hintLabel"));
+  sessionGerberMeta_->setWordWrap(true);
+  layout->addWidget(sessionGerberLabel_);
+  layout->addWidget(sessionGerberMeta_);
+
+  // Row 3: the layers that were accepted. A list, because "did it load *this*
+  // directory and not the previous one" is answered by the file names.
+  layerList_ = new QListWidget();
+  layerList_->setMaximumHeight(96);
+  layerList_->setSelectionMode(QAbstractItemView::NoSelection);
+  layerList_->setFocusPolicy(Qt::NoFocus);
+  layout->addWidget(layerList_);
+
+  return MakeCard(QStringLiteral("DSH SESSION"), content);
+}
+
+void MainWindow::applyLaunchSession(const QString& token, const QString& userId,
+                                    const QString& gerberPath) {
+  sessionUserId_ = userId.trimmed();
+  tokenProvided_ = !token.trimmed().isEmpty();
+  sessionToken_ = token.trimmed();
+  tokenSource_ = tokenProvided_ ? QStringLiteral("launch") : QStringLiteral("none");
+  if (tokenProvided_) {
+    setTokenStatus(QStringLiteral("checking"), QStringLiteral("validating against eda.cn…"));
+  } else {
+    setTokenStatus(QStringLiteral("not-supplied"),
+                   QStringLiteral("no token supplied by the host"));
+  }
+
+  if (!gerberPath.trimmed().isEmpty()) {
+    gerber_ = catalogGerberPath(gerberPath);
+    gerberSource_ = QStringLiteral("launch");
+    appendEvent(gerber_.ok()
+                    ? QStringLiteral("Gerber: %1 (%2)").arg(gerber_.summary(),
+                                                            QDir::toNativeSeparators(gerber_.absolutePath))
+                    : QStringLiteral("Gerber rejected (%1): %2")
+                          .arg(gerber_.errorCode, gerberPath));
+    ControlChannel::logDiagnostic(QStringLiteral("session launch %1").arg(gerber_.describe()));
+  } else {
+    gerber_ = GerberCatalog();
+    gerberSource_ = QStringLiteral("none");
+  }
+
+  updateSessionUi();
+  reportSession(QStringLiteral("session-report"));
+  if (tokenProvided_) {
+    startTokenValidation(QStringLiteral("launch"));
+  }
+}
+
+bool MainWindow::openGerberPath(const QString& path, QString* error) {
+  const GerberCatalog candidate = catalogGerberPath(path);
   ControlChannel::logDiagnostic(
-      QStringLiteral("token validate requested length=%1").arg(token.size()));
+      QStringLiteral("open-gerber %1").arg(candidate.describe()));
 
-  const AuthValidationResult result = validateAuthToken(token);
+  QJsonObject payload = sessionJson(QStringLiteral("gerber-opened"));
+  payload.insert(QStringLiteral("ok"), candidate.ok());
+  payload.insert(QStringLiteral("requestedPath"), path);
 
-  validateTokenButton_->setEnabled(true);
-  tokenStatusLabel_->setText(result.describe());
-  appendEvent(QStringLiteral("Token validation: %1").arg(result.describe()));
+  if (!candidate.ok()) {
+    // The previous set stays on screen: a mistyped path must not empty the
+    // workspace, and the host must still be told what it asked for and why the
+    // request was refused.
+    if (error != nullptr) {
+      *error = candidate.errorMessage;
+    }
+    payload.insert(QStringLiteral("error"), candidate.errorCode);
+    payload.insert(QStringLiteral("errorMessage"), candidate.errorMessage);
+    payload.insert(QStringLiteral("keptPath"), gerber_.requestedPath);
+    appendEvent(QStringLiteral("Gerber switch rejected (%1): %2")
+                    .arg(candidate.errorCode, path));
+    emit sessionReported(payload);
+    return false;
+  }
+
+  gerber_ = candidate;
+  gerberSource_ = QStringLiteral("runtime");
+  payload = sessionJson(QStringLiteral("gerber-opened"));
+  payload.insert(QStringLiteral("ok"), true);
+  payload.insert(QStringLiteral("requestedPath"), path);
+  appendEvent(QStringLiteral("Gerber switched: %1 (%2)")
+                  .arg(gerber_.summary(),
+                       QDir::toNativeSeparators(gerber_.absolutePath)));
+  updateSessionUi();
+  emit sessionReported(payload);
+  return true;
+}
+
+void MainWindow::setTokenStatus(const QString& status, const QString& detail) {
+  tokenStatus_ = status;
+  tokenDetail_ = detail;
+}
+
+void MainWindow::startTokenValidation(const QString& origin) {
+  if (sessionToken_.isEmpty()) {
+    setTokenStatus(QStringLiteral("not-supplied"),
+                   QStringLiteral("no token supplied by the host"));
+    updateSessionUi();
+    return;
+  }
+  if (validator_->busy()) {
+    return;
+  }
+  // The token's length is the only thing that may be logged; the value itself is
+  // never written anywhere.
   ControlChannel::logDiagnostic(
-      QStringLiteral("token validate result=%1").arg(result.describe()));
+      QStringLiteral("token validate start origin=%1 length=%2")
+          .arg(origin)
+          .arg(sessionToken_.size()));
+  tokenSource_ = origin;
+  setTokenStatus(QStringLiteral("checking"), QStringLiteral("validating…"));
+  updateSessionUi();
+  revalidateButton_->setEnabled(false);
+  validator_->validate(sessionToken_);
+}
+
+void MainWindow::updateSessionUi() {
+  if (sessionStatusLabel_ == nullptr) {
+    return;
+  }
+  const QString colour = statusColour(tokenStatus_);
+
+  sessionStatusLabel_->setText(QStringLiteral("token: %1").arg(tokenStatus_));
+  sessionStatusLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(colour));
+
+  const QString path = gerber_.requestedPath;
+  sessionPathLabel_->setText(
+      path.isEmpty() ? QStringLiteral("gerber: (none)")
+                     : QStringLiteral("gerber: %1").arg(elideMiddle(path, 72)));
+  sessionPathLabel_->setToolTip(path);
+
+  if (path.isEmpty()) {
+    sessionMetaLabel_->setText(QStringLiteral("no Gerber directory supplied"));
+  } else if (gerber_.ok()) {
+    sessionMetaLabel_->setText(
+        QStringLiteral("%1 · %2").arg(gerber_.summary(), gerberSource_));
+  } else {
+    sessionMetaLabel_->setText(QStringLiteral("rejected: %1").arg(gerber_.errorCode));
+  }
+
+  if (sessionTokenLabel_ != nullptr) {
+    sessionTokenLabel_->setText(tokenStatus_);
+    sessionTokenLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(colour));
+    sessionUserLabel_->setText(
+        sessionUserId_.isEmpty() ? QStringLiteral("user —")
+                                 : QStringLiteral("user %1").arg(sessionUserId_));
+    sessionTokenDetailLabel_->setText(
+        QStringLiteral("%1 · source %2").arg(tokenDetail_, tokenSource_));
+    revalidateButton_->setEnabled(!sessionToken_.isEmpty() && !validator_->busy());
+
+    sessionGerberLabel_->setText(path.isEmpty() ? QStringLiteral("(none)")
+                                                : QDir::toNativeSeparators(gerber_.absolutePath));
+    if (path.isEmpty()) {
+      sessionGerberMeta_->setText(QStringLiteral("waiting for the host to send one"));
+    } else if (gerber_.ok()) {
+      sessionGerberMeta_->setText(QStringLiteral("%1 · %2 files · %3 · source %4")
+                                      .arg(gerber_.summary())
+                                      .arg(gerber_.fileCount)
+                                      .arg(formatByteCount(gerber_.totalBytes), gerberSource_));
+    } else {
+      sessionGerberMeta_->setText(QStringLiteral("rejected (%1): %2")
+                                      .arg(gerber_.errorCode, gerber_.errorMessage));
+    }
+
+    layerList_->clear();
+    for (const GerberLayer& layer : gerber_.layers) {
+      layerList_->addItem(QStringLiteral("%1  ·  %2  ·  %3")
+                              .arg(layer.layer, layer.fileName,
+                                   formatByteCount(layer.bytes)));
+    }
+  }
+
+  // Proof for a headless check that the *widgets* were updated, not only the event:
+  // this line is written by the same function that sets the labels.
+  ControlChannel::logDiagnostic(
+      QStringLiteral("ui session strip token=%1 gerber=%2 layers=%3 source=%4")
+          .arg(tokenStatus_, path.isEmpty() ? QStringLiteral("<none>") : path)
+          .arg(gerber_.ok() ? gerber_.layers.size() : 0)
+          .arg(gerberSource_));
+}
+
+QJsonObject MainWindow::sessionJson(const QString& type) const {
+  QJsonObject payload;
+  payload.insert(QStringLiteral("type"), type);
+  payload.insert(QStringLiteral("tokenProvided"), tokenProvided_);
+  payload.insert(QStringLiteral("tokenStatus"), tokenStatus_);
+  payload.insert(QStringLiteral("tokenDetail"), tokenDetail_);
+  payload.insert(QStringLiteral("tokenSource"), tokenSource_);
+  payload.insert(QStringLiteral("userId"), sessionUserId_);
+  payload.insert(QStringLiteral("gerberPath"), gerber_.requestedPath);
+  payload.insert(QStringLiteral("gerberSource"), gerberSource_);
+  payload.insert(QStringLiteral("gerberOk"), gerber_.ok());
+  payload.insert(QStringLiteral("layerCount"), gerber_.layers.size());
+  payload.insert(QStringLiteral("fileCount"), gerber_.fileCount);
+  payload.insert(QStringLiteral("otherFileCount"), gerber_.otherFileCount);
+  payload.insert(QStringLiteral("totalBytes"), static_cast<double>(gerber_.totalBytes));
+  payload.insert(QStringLiteral("error"), gerber_.errorCode);
+  payload.insert(QStringLiteral("errorMessage"), gerber_.errorMessage);
+
+  QJsonArray layers;
+  for (const GerberLayer& layer : gerber_.layers) {
+    QJsonObject entry;
+    entry.insert(QStringLiteral("file"), layer.fileName);
+    entry.insert(QStringLiteral("layer"), layer.layer);
+    entry.insert(QStringLiteral("kind"), layer.kind);
+    entry.insert(QStringLiteral("bytes"), static_cast<double>(layer.bytes));
+    layers.append(entry);
+  }
+  payload.insert(QStringLiteral("layers"), layers);
+  return payload;
+}
+
+void MainWindow::reportSession(const QString& type) {
+  const QJsonObject payload = sessionJson(type);
+  ControlChannel::logDiagnostic(
+      QStringLiteral("session report %1 token=%2 gerber=%3 layers=%4")
+          .arg(type, tokenStatus_,
+               gerber_.requestedPath.isEmpty() ? QStringLiteral("<none>")
+                                               : gerber_.requestedPath)
+          .arg(gerber_.ok() ? gerber_.layers.size() : 0));
+  emit sessionReported(payload);
 }
 
 namespace {
@@ -707,6 +1034,15 @@ void MainWindow::traceWidgets() {
   report("plusButton", plusButton_);
   report("notes", notes_);
   report("eventList", eventList_);
+  // The offset is part of the record: two traces that differ only here describe two
+  // different screen positions for the same widget.
+  if (scrollArea_ != nullptr) {
+    ControlChannel::logDiagnostic(
+        QStringLiteral("widget scroll offset=%1 content=%2 viewport=%3")
+            .arg(scrollArea_->verticalScrollBar()->value())
+            .arg(scrollArea_->widget() != nullptr ? scrollArea_->widget()->height() : 0)
+            .arg(scrollArea_->viewport()->height()));
+  }
 }
 
 // Clicking into the embedded UI must hand it the keyboard too. Windows delivers the

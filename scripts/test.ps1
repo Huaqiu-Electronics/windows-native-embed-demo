@@ -29,6 +29,7 @@ param(
     [switch]$NoBuild,
     [switch]$KeepScreenshots,
     [switch]$SkipInputCheck,
+    [switch]$SkipSessionCheck,
     [string]$QtDir = ''
 )
 
@@ -135,6 +136,33 @@ if (-not $SkipInputCheck) {
         detail    = $inputDetail
         error     = if ($inputOk) { $null } else { "scripts/input-check.ps1 exited with $inputExit" }
         source    = 'scripts/input-check.ps1'
+    }
+}
+
+# AC-21/AC-22 are judged twice on purpose, from two different doors. The in-app pass
+# calls the runtime directly, the way the preload bridge does; this one goes through
+# window.embedApi in the renderer, so a break in the renderer -> preload -> IPC chain
+# cannot hide behind a green in-app step.
+if (-not $SkipSessionCheck) {
+    Write-Step 'Checking the session hand-off through the web layer (AC-21/AC-22, external)'
+    $sessionReport = Join-Path $reports 'session-check.json'
+    Remove-Item -LiteralPath $sessionReport -ErrorAction SilentlyContinue
+    $sessionArgs = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'session-check.ps1'), '-NoBuild')
+    & pwsh @sessionArgs
+    $sessionExit = $LASTEXITCODE
+    $sessionOk = $sessionExit -eq 0
+    $sessionDetail = $null
+    if (Test-Path -LiteralPath $sessionReport) {
+        $sessionDetail = Get-Content -LiteralPath $sessionReport -Raw | ConvertFrom-Json
+    }
+    $data.steps += [pscustomobject]@{
+        id        = 'AC-21/22'
+        criterion = 'AC-21/AC-22'
+        title     = 'Token and Gerber directory cross the web -> Qt boundary and can be switched at runtime'
+        ok        = $sessionOk
+        detail    = $sessionDetail
+        error     = if ($sessionOk) { $null } else { "scripts/session-check.ps1 exited with $sessionExit" }
+        source    = 'scripts/session-check.ps1'
     }
 }
 $data.summary.total = $data.steps.Count

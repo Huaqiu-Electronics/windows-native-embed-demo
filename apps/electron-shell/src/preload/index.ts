@@ -12,6 +12,7 @@ import type {
   EmbedApi,
   HostInitResult,
   RendererCommand,
+  SessionInput,
   TabId,
   WorkspaceBounds,
 } from '../shared/types';
@@ -31,6 +32,11 @@ const api: EmbedApi = {
   restart: () => ipcRenderer.invoke(IPC.restart) as Promise<DemoSnapshot>,
   terminate: () => ipcRenderer.invoke(IPC.terminate) as Promise<DemoSnapshot>,
   ping: () => ipcRenderer.invoke(IPC.ping) as Promise<DemoSnapshot>,
+  setSession: (input: SessionInput) =>
+    ipcRenderer.invoke(IPC.setSession, input) as Promise<DemoSnapshot>,
+  openGerber: (gerberPath: string) =>
+    ipcRenderer.invoke(IPC.openGerber, gerberPath) as Promise<DemoSnapshot>,
+  pickGerberDir: () => ipcRenderer.invoke(IPC.pickGerberDir) as Promise<string | null>,
   setActiveTab: (tab: TabId) => ipcRenderer.invoke(IPC.setActiveTab, tab) as Promise<void>,
   minimize: () => ipcRenderer.invoke(IPC.windowMinimize) as Promise<void>,
   maximize: () => ipcRenderer.invoke(IPC.windowMaximize) as Promise<void>,

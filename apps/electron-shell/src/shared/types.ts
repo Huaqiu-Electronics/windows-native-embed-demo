@@ -85,6 +85,56 @@ export interface QtGlInfo {
   sampledAt: string;
 }
 
+/**
+ * The DSH session handed to the Qt app: a token that establishes the business
+ * context and a Gerber directory to load. The Qt side owns the truth -- it
+ * validates the token against the service and scans the directory -- and reports
+ * the result back over the control channel; this type is that report.
+ *
+ * The token itself is never part of it: `tokenStatus` is the verdict, not the
+ * secret (docs/HQDFM-LITE.md §5.3).
+ */
+export type SessionTokenStatus =
+  | 'not-supplied'
+  | 'checking'
+  | 'valid'
+  | 'invalid'
+  | 'unavailable';
+
+export type SessionSource = 'launch' | 'runtime' | 'none';
+
+export interface GerberLayerInfo {
+  file: string;
+  layer: string;
+  kind: string;
+  bytes: number;
+}
+
+export interface SessionInfo {
+  tokenStatus: SessionTokenStatus;
+  tokenDetail: string;
+  tokenProvided: boolean;
+  tokenSource: SessionSource;
+  userId: string | null;
+  gerberPath: string | null;
+  gerberSource: SessionSource;
+  gerberOk: boolean;
+  layerCount: number;
+  fileCount: number;
+  otherFileCount: number;
+  totalBytes: number;
+  layers: GerberLayerInfo[];
+  error: string | null;
+  updatedAt: string;
+}
+
+/** What the web layer tells the shell before the next launch. */
+export interface SessionInput {
+  token?: string | null;
+  userId?: string | null;
+  gerberPath?: string | null;
+}
+
 
 export interface DemoSnapshot {
   state: LifecycleState;
@@ -112,6 +162,7 @@ export interface DemoSnapshot {
   compositor: CompositorInfo;
   gpu: GpuInfo | null;
   qtGl: QtGlInfo | null;
+  session: SessionInfo;
   log: LogEntry[];
   error: string | null;
 }
@@ -140,6 +191,9 @@ export interface EmbedApi {
   restart(): Promise<DemoSnapshot>;
   terminate(): Promise<DemoSnapshot>;
   ping(): Promise<DemoSnapshot>;
+  setSession(input: SessionInput): Promise<DemoSnapshot>;
+  openGerber(gerberPath: string): Promise<DemoSnapshot>;
+  pickGerberDir(): Promise<string | null>;
   setActiveTab(tab: TabId): Promise<void>;
   minimize(): Promise<void>;
   maximize(): Promise<void>;
@@ -161,6 +215,9 @@ export const IPC = {
   restart: 'demo:restart',
   terminate: 'demo:terminate',
   ping: 'demo:ping',
+  setSession: 'demo:set-session',
+  openGerber: 'demo:open-gerber',
+  pickGerberDir: 'demo:pick-gerber-dir',
   setActiveTab: 'demo:set-active-tab',
   windowMinimize: 'window:minimize',
   windowMaximize: 'window:maximize',

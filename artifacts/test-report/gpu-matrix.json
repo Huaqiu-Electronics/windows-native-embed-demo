@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T01:38:15.8049085+08:00",
+  "generatedAt": "2026-12-15T22:28:12.5315374+08:00",
   "environment": {
     "electron": "38.8.6",
     "os": "Microsoft Windows NT 10.0.26300.0",
@@ -9,32 +9,32 @@
   "modes": [
     {
       "mode": "A",
-      "startedAt": "2026-12-07T01:35:28.6643572+08:00",
+      "startedAt": "2026-12-15T22:25:21.5759889+08:00",
       "probe": {
-        "attachedAfterMs": 18,
-        "hitTest": "Qt683QWindowOwnDCIcon (0x1480C08)",
+        "attachedAfterMs": 47,
+        "hitTest": "Qt683QWindowOwnDCIcon (0x380732)",
         "snapshot": {
           "state": "ATTACHED",
           "attached": true,
           "hostVisible": true,
-          "hostHwnd": "0x270A9A",
-          "windowHwnd": "0xE30858",
-          "qtHwnd": "0x01480c08",
-          "pid": 36344,
+          "hostHwnd": "0x830DA2",
+          "windowHwnd": "0x17C113A",
+          "qtHwnd": "0x00380732",
+          "pid": 23684,
           "workspace": {
             "x": 15,
-            "y": 186,
+            "y": 238,
             "width": 1250,
-            "height": 434,
+            "height": 382,
             "devicePixelRatio": 1.25
           },
           "hostClientSize": {
             "width": 1563,
-            "height": 543
+            "height": 478
           },
           "childClientSize": {
             "width": 1563,
-            "height": 543
+            "height": 478
           },
           "devicePixelRatio": 1.25,
           "dpi": 120,
@@ -48,7 +48,7 @@
             "expectation": "embedded window visible; every Chromium surface rasterised in software"
           },
           "gpu": {
-            "collectedAt": "2026-12-06T17:35:28.961Z",
+            "collectedAt": "2026-12-15T14:25:21.857Z",
             "featureStatus": {
               "2d_canvas": "unavailable_software",
               "direct_rendering_display_compositor": "disabled_off_ok",
@@ -108,7 +108,7 @@
                 "vendorId": 5140,
                 "deviceId": 140,
                 "deviceString": "Microsoft Basic Render Driver",
-                "driverVersion": "10.0.26100.9818"
+                "driverVersion": "10.0.26100.10248"
               }
             ],
             "auxAttributes": {
@@ -149,20 +149,20 @@
           },
           "qtGl": null,
           "log": [
-            "state STARTING -> READY (Qt reported ready)",
-            "[qt-demo] ready pid=36344 hwnd=0x01480c08 awareness=per-monitor-v2 channel=json-lines",
+            "session: token invalid · 0 layers · - (none)",
             "state READY -> ATTACHING (attach requested)",
-            "[qt-demo] attach command for parent 0x270A9A",
-            "[qt-demo:native] attached to 0x00270a9a [style=0x56000000 exStyle=0x00010000] [parent=0x00270a9a]",
+            "[qt-demo] attach command for parent 0x830DA2",
+            "[qt-demo:native] host clip-children: 0x017c113a style 0x14c70000 -> 0x16c70000",
+            "[qt-demo:native] attached to 0x00830da2 [style=0x56000000 exStyle=0x00010000] [parent=0x00830da2]",
             "attached style style=0x56000000 exStyle=0x00010000",
-            "child registered 0x01480c08 client=1563x594 childDpi=120",
-            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x1480C08)",
+            "child registered 0x00380732 client=1563x530 childDpi=120",
+            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x380732)",
             "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)",
-            "console: 2 (0:[GroupMarkerNotSet(crbug.com/242999)!:A0002800D4610000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader (about:flags#enable-unsafe-swiftshader) flag to opt in to lower security guarantees for trusted content.)",
-            "console: 2 (0:[.WebGL-0xfd401044600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
-            "console: 2 (0:[.WebGL-0xfd401044600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
-            "console: 2 (0:[.WebGL-0xfd401044600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
-            "console: 2 (0:[.WebGL-0xfd401044600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat))"
+            "console: 2 (0:[GroupMarkerNotSet(crbug.com/242999)!:A0C02800CC780000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader (about:flags#enable-unsafe-swiftshader) flag to opt in to lower security guarantees for trusted content.)",
+            "console: 2 (0:[.WebGL-0x35fc0101bf00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
+            "console: 2 (0:[.WebGL-0x35fc0101bf00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
+            "console: 2 (0:[.WebGL-0x35fc0101bf00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels)",
+            "console: 2 (0:[.WebGL-0x35fc0101bf00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat))"
           ]
         },
         "probe": {
@@ -175,19 +175,19 @@
           "contextLost": false,
           "canvas2d": {
             "available": true,
-            "ms120Frames": 15
+            "ms120Frames": 13
           },
-          "rafMeanMs": 5.8,
-          "rafP95Ms": 6.9
+          "rafMeanMs": 5.9,
+          "rafP95Ms": 7.2
         }
       },
       "pixels": {
-        "samples": 53176,
-        "markerFraction": 0.0042,
-        "lightFraction": 0.002,
-        "darkFraction": 0.909,
-        "meanLuma": 29.4,
-        "lumaStdDev": 24.9,
+        "samples": 46920,
+        "markerFraction": 0.0048,
+        "lightFraction": 0.003,
+        "darkFraction": 0.939,
+        "meanLuma": 28.6,
+        "lumaStdDev": 26.8,
         "verdict": "visible"
       },
       "screenshot": "artifacts/screenshots/gpu-mode-A.png",
@@ -196,45 +196,45 @@
         "seconds": 30,
         "screenshot": "artifacts/screenshots/gpu-mode-A-soak.png",
         "pixels": {
-          "samples": 53176,
-          "markerFraction": 0.0042,
+          "samples": 46920,
+          "markerFraction": 0.0048,
           "lightFraction": 0.003,
-          "darkFraction": 0.909,
-          "meanLuma": 29.5,
-          "lumaStdDev": 25.2,
+          "darkFraction": 0.939,
+          "meanLuma": 28.6,
+          "lumaStdDev": 26.8,
           "verdict": "visible"
         }
       },
-      "finishedAt": "2026-12-07T01:36:10.9559300+08:00"
+      "finishedAt": "2026-12-15T22:26:07.1234860+08:00"
     },
     {
       "mode": "B",
-      "startedAt": "2026-12-07T01:36:10.9721334+08:00",
+      "startedAt": "2026-12-15T22:26:07.1331415+08:00",
       "probe": {
-        "attachedAfterMs": 27,
-        "hitTest": "Qt683QWindowOwnDCIcon (0x40C50)",
+        "attachedAfterMs": 52,
+        "hitTest": "Qt683QWindowOwnDCIcon (0x6F11FE)",
         "snapshot": {
           "state": "ATTACHED",
           "attached": true,
           "hostVisible": true,
-          "hostHwnd": "0x150630",
-          "windowHwnd": "0x1180BF2",
-          "qtHwnd": "0x00040c50",
-          "pid": 5216,
+          "hostHwnd": "0x260688",
+          "windowHwnd": "0x3106D2",
+          "qtHwnd": "0x006f11fe",
+          "pid": 34144,
           "workspace": {
             "x": 15,
-            "y": 186,
+            "y": 238,
             "width": 1250,
-            "height": 434,
+            "height": 382,
             "devicePixelRatio": 1.25
           },
           "hostClientSize": {
             "width": 1563,
-            "height": 543
+            "height": 478
           },
           "childClientSize": {
             "width": 1563,
-            "height": 543
+            "height": 478
           },
           "devicePixelRatio": 1.25,
           "dpi": 120,
@@ -248,7 +248,7 @@
             "expectation": "embedded window visible and stable; hardware WebGL/raster, CPU page compositing"
           },
           "gpu": {
-            "collectedAt": "2026-12-06T17:36:11.3Z",
+            "collectedAt": "2026-12-15T14:26:07.462Z",
             "featureStatus": {
               "2d_canvas": "enabled",
               "direct_rendering_display_compositor": "disabled_off_ok",
@@ -308,7 +308,7 @@
                 "vendorId": 5140,
                 "deviceId": 140,
                 "deviceString": "Microsoft Basic Render Driver",
-                "driverVersion": "10.0.26100.9818"
+                "driverVersion": "10.0.26100.10248"
               }
             ],
             "auxAttributes": {
@@ -349,218 +349,19 @@
           },
           "qtGl": null,
           "log": [
-            "gpu Intel(R) Iris(R) Xe Graphics | NVIDIA GeForce RTX 3060 Laptop GPU | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Microsoft Basic Render Driver · gpu_compositing=disabled_software webgl=disabled_off",
-            "renderer loaded {\"nodes\":2,\"text\":\"Native Embed Demo\\nQt Widgets inside an Electron workspace\\n—\\n▢\\n✕\\nHome\\nQt Workspac\"}",
-            "host ready 0x150630 dpi=120 scale=1.25",
-            "state STOPPED -> STARTING (launch requested)",
-            "ready pid=5216 hwnd=0x00040c50 awareness=per-monitor-v2",
-            "state STARTING -> READY (Qt reported ready)",
-            "[qt-demo] ready pid=5216 hwnd=0x00040c50 awareness=per-monitor-v2 channel=json-lines",
+            "[qt-demo] ui session strip token=checking gerber=<none> layers=0 source=none",
+            "session: token checking · 0 layers · - (none)",
+            "[qt-demo] token validate result=invalid: unauthorized",
+            "[qt-demo] ui session strip token=invalid gerber=<none> layers=0 source=none",
+            "[qt-demo] session report session-report token=invalid gerber=<none> layers=0",
+            "session: token invalid · 0 layers · - (none)",
             "state READY -> ATTACHING (attach requested)",
-            "[qt-demo] attach command for parent 0x150630",
-            "[qt-demo:native] attached to 0x00150630 [style=0x56000000 exStyle=0x00010000] [parent=0x00150630]",
+            "[qt-demo] attach command for parent 0x260688",
+            "[qt-demo:native] host clip-children: 0x003106d2 style 0x14c70000 -> 0x16c70000",
+            "[qt-demo:native] attached to 0x00260688 [style=0x56000000 exStyle=0x00010000] [parent=0x00260688]",
             "attached style style=0x56000000 exStyle=0x00010000",
-            "child registered 0x00040c50 client=1563x594 childDpi=120",
-            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x40C50)",
-            "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)"
-          ]
-        },
-        "probe": {
-          "webgl": true,
-          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
-          "vendor": "Google Inc. (Intel)",
-          "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-          "softwareLikely": false,
-          "ms200Frames": 1,
-          "contextLost": false,
-          "canvas2d": {
-            "available": true,
-            "ms120Frames": 17
-          },
-          "rafMeanMs": 5.9,
-          "rafP95Ms": 7.2
-        }
-      },
-      "pixels": {
-        "samples": 53176,
-        "markerFraction": 0.0042,
-        "lightFraction": 0.002,
-        "darkFraction": 0.909,
-        "meanLuma": 29.4,
-        "lumaStdDev": 24.9,
-        "verdict": "visible"
-      },
-      "screenshot": "artifacts/screenshots/gpu-mode-B.png",
-      "error": null,
-      "soak": {
-        "seconds": 30,
-        "screenshot": "artifacts/screenshots/gpu-mode-B-soak.png",
-        "pixels": {
-          "samples": 53176,
-          "markerFraction": 0.0042,
-          "lightFraction": 0.002,
-          "darkFraction": 0.909,
-          "meanLuma": 29.4,
-          "lumaStdDev": 24.9,
-          "verdict": "visible"
-        }
-      },
-      "finishedAt": "2026-12-07T01:36:52.3963646+08:00"
-    },
-    {
-      "mode": "C",
-      "startedAt": "2026-12-07T01:36:52.4031042+08:00",
-      "probe": {
-        "attachedAfterMs": 23,
-        "hitTest": "Qt683QWindowOwnDCIcon (0x140C1C)",
-        "snapshot": {
-          "state": "ATTACHED",
-          "attached": true,
-          "hostVisible": true,
-          "hostHwnd": "0x1190BF2",
-          "windowHwnd": "0x140670",
-          "qtHwnd": "0x00140c1c",
-          "pid": 23276,
-          "workspace": {
-            "x": 15,
-            "y": 186,
-            "width": 1250,
-            "height": 434,
-            "devicePixelRatio": 1.25
-          },
-          "hostClientSize": {
-            "width": 1563,
-            "height": 543
-          },
-          "childClientSize": {
-            "width": 1563,
-            "height": 543
-          },
-          "devicePixelRatio": 1.25,
-          "dpi": 120,
-          "compositor": {
-            "mode": "C",
-            "label": "no DirectComposition, GPU compositing",
-            "switches": [
-              "disable-direct-composition"
-            ],
-            "expectation": "looks right just after attach, then the child loses pixels (only self-updating widgets survive)"
-          },
-          "gpu": {
-            "collectedAt": "2026-12-06T17:36:52.692Z",
-            "featureStatus": {
-              "2d_canvas": "enabled",
-              "direct_rendering_display_compositor": "disabled_off_ok",
-              "gpu_compositing": "enabled",
-              "multiple_raster_threads": "enabled_on",
-              "opengl": "enabled_on",
-              "rasterization": "enabled",
-              "raw_draw": "disabled_off_ok",
-              "skia_graphite": "disabled_off",
-              "trees_in_viz": "disabled_off",
-              "video_decode": "enabled",
-              "video_encode": "enabled",
-              "vulkan": "disabled_off",
-              "webgl": "enabled",
-              "webgl2": "enabled",
-              "webgpu": "enabled",
-              "webnn": "disabled_off"
-            },
-            "devices": [
-              {
-                "vendorId": 32902,
-                "deviceId": 18086,
-                "deviceString": "Intel(R) Iris(R) Xe Graphics",
-                "driverVersion": "32.0.101.7088"
-              },
-              {
-                "vendorId": 4318,
-                "deviceId": 9568,
-                "deviceString": "NVIDIA GeForce RTX 3060 Laptop GPU",
-                "driverVersion": "32.0.16.1060"
-              },
-              {
-                "vendorId": 32902,
-                "deviceId": 18086,
-                "deviceString": "Intel(R) Iris(R) Xe Graphics",
-                "driverVersion": "32.0.101.7088"
-              },
-              {
-                "vendorId": 32902,
-                "deviceId": 18086,
-                "deviceString": "Intel(R) Iris(R) Xe Graphics",
-                "driverVersion": "32.0.101.7088"
-              },
-              {
-                "vendorId": 32902,
-                "deviceId": 18086,
-                "deviceString": "Intel(R) Iris(R) Xe Graphics",
-                "driverVersion": "32.0.101.7088"
-              },
-              {
-                "vendorId": 32902,
-                "deviceId": 18086,
-                "deviceString": "Intel(R) Iris(R) Xe Graphics",
-                "driverVersion": "32.0.101.7088"
-              },
-              {
-                "vendorId": 5140,
-                "deviceId": 140,
-                "deviceString": "Microsoft Basic Render Driver",
-                "driverVersion": "10.0.26100.9818"
-              }
-            ],
-            "auxAttributes": {
-              "amdSwitchable": false,
-              "canSupportThreadedTextureMailbox": false,
-              "directMLFeatureLevel": "Not supported",
-              "dx12FeatureLevel": "Not supported",
-              "glImplementationParts": "(gl=none,angle=none)",
-              "glResetNotificationStrategy": 0,
-              "hardwareSupportsVulkan": false,
-              "inProcessGpu": true,
-              "initializationTime": 0,
-              "isAsan": false,
-              "isClangCoverage": false,
-              "jpegDecodeAcceleratorSupported": false,
-              "optimus": false,
-              "overlayInfo": {
-                "bgra8OverlaySupport": "NONE",
-                "directComposition": false,
-                "nv12OverlaySupport": "NONE",
-                "p010OverlaySupport": "NONE",
-                "rgb10a2OverlaySupport": "NONE",
-                "supportsOverlays": false,
-                "yuy2OverlaySupport": "NONE"
-              },
-              "passthroughCmdDecoder": false,
-              "sandboxed": false,
-              "skiaBackendType": "None",
-              "subpixelFontRendering": true,
-              "supportsD3dSharedImages": false,
-              "supportsDirectML": false,
-              "supportsDx12": false,
-              "supportsVulkan": false,
-              "targetCpuBits": 64,
-              "visibilityCallbackCallCount": 0,
-              "vulkanVersion": "Not supported"
-            }
-          },
-          "qtGl": null,
-          "log": [
-            "gpu Intel(R) Iris(R) Xe Graphics | NVIDIA GeForce RTX 3060 Laptop GPU | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Microsoft Basic Render Driver · gpu_compositing=disabled_software webgl=disabled_off",
-            "renderer loaded {\"nodes\":2,\"text\":\"Native Embed Demo\\nQt Widgets inside an Electron workspace\\n—\\n▢\\n✕\\nHome\\nQt Workspac\"}",
-            "host ready 0x1190BF2 dpi=120 scale=1.25",
-            "state STOPPED -> STARTING (launch requested)",
-            "ready pid=23276 hwnd=0x00140c1c awareness=per-monitor-v2",
-            "state STARTING -> READY (Qt reported ready)",
-            "[qt-demo] ready pid=23276 hwnd=0x00140c1c awareness=per-monitor-v2 channel=json-lines",
-            "state READY -> ATTACHING (attach requested)",
-            "[qt-demo] attach command for parent 0x1190BF2",
-            "[qt-demo:native] attached to 0x01190bf2 [style=0x56000000 exStyle=0x00010000] [parent=0x01190bf2]",
-            "attached style style=0x56000000 exStyle=0x00010000",
-            "child registered 0x00140c1c client=1563x594 childDpi=120",
-            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x140C1C)",
+            "child registered 0x006f11fe client=1563x530 childDpi=120",
+            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x6F11FE)",
             "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)"
           ]
         },
@@ -576,75 +377,77 @@
             "available": true,
             "ms120Frames": 14
           },
-          "rafMeanMs": 5.9,
-          "rafP95Ms": 7.4
+          "rafMeanMs": 5.8,
+          "rafP95Ms": 7.2
         }
       },
       "pixels": {
-        "samples": 53176,
-        "markerFraction": 0.0,
-        "lightFraction": 0.0,
-        "darkFraction": 0.993,
-        "meanLuma": 13.1,
-        "lumaStdDev": 2.3,
-        "verdict": "covered"
+        "samples": 46920,
+        "markerFraction": 0.0048,
+        "lightFraction": 0.003,
+        "darkFraction": 0.939,
+        "meanLuma": 28.6,
+        "lumaStdDev": 26.8,
+        "verdict": "visible"
       },
-      "screenshot": "artifacts/screenshots/gpu-mode-C.png",
+      "screenshot": "artifacts/screenshots/gpu-mode-B.png",
       "error": null,
       "soak": {
         "seconds": 30,
-        "screenshot": "artifacts/screenshots/gpu-mode-C-soak.png",
+        "screenshot": "artifacts/screenshots/gpu-mode-B-soak.png",
         "pixels": {
-          "samples": 53176,
-          "markerFraction": 0.0,
-          "lightFraction": 0.0,
-          "darkFraction": 0.993,
-          "meanLuma": 13.1,
-          "lumaStdDev": 2.3,
-          "verdict": "covered"
+          "samples": 46920,
+          "markerFraction": 0.0048,
+          "lightFraction": 0.003,
+          "darkFraction": 0.939,
+          "meanLuma": 28.6,
+          "lumaStdDev": 26.8,
+          "verdict": "visible"
         }
       },
-      "finishedAt": "2026-12-07T01:37:34.2441541+08:00"
+      "finishedAt": "2026-12-15T22:26:48.8129747+08:00"
     },
     {
-      "mode": "D",
-      "startedAt": "2026-12-07T01:37:34.2516104+08:00",
+      "mode": "C",
+      "startedAt": "2026-12-15T22:26:48.8162330+08:00",
       "probe": {
-        "attachedAfterMs": 17,
-        "hitTest": "Qt683QWindowOwnDCIcon (0x750BC6)",
+        "attachedAfterMs": 61,
+        "hitTest": "Qt683QWindowOwnDCIcon (0x9C1198)",
         "snapshot": {
           "state": "ATTACHED",
           "attached": true,
           "hostVisible": true,
-          "hostHwnd": "0x60966",
-          "windowHwnd": "0x200636",
-          "qtHwnd": "0x00750bc6",
-          "pid": 16432,
+          "hostHwnd": "0x7812B0",
+          "windowHwnd": "0x4F0836",
+          "qtHwnd": "0x009c1198",
+          "pid": 16944,
           "workspace": {
             "x": 15,
-            "y": 186,
+            "y": 238,
             "width": 1250,
-            "height": 434,
+            "height": 382,
             "devicePixelRatio": 1.25
           },
           "hostClientSize": {
             "width": 1563,
-            "height": 543
+            "height": 478
           },
           "childClientSize": {
             "width": 1563,
-            "height": 543
+            "height": 478
           },
           "devicePixelRatio": 1.25,
           "dpi": 120,
           "compositor": {
-            "mode": "D",
-            "label": "Chromium defaults: DirectComposition + GPU compositing",
-            "switches": [],
-            "expectation": "fails: the DirectComposition layer covers the native child"
+            "mode": "C",
+            "label": "no DirectComposition, GPU compositing",
+            "switches": [
+              "disable-direct-composition"
+            ],
+            "expectation": "looks right just after attach, then the child loses pixels (only self-updating widgets survive)"
           },
           "gpu": {
-            "collectedAt": "2026-12-06T17:37:34.556Z",
+            "collectedAt": "2026-12-15T14:26:49.09Z",
             "featureStatus": {
               "2d_canvas": "enabled",
               "direct_rendering_display_compositor": "disabled_off_ok",
@@ -704,7 +507,7 @@
                 "vendorId": 5140,
                 "deviceId": 140,
                 "deviceString": "Microsoft Basic Render Driver",
-                "driverVersion": "10.0.26100.9818"
+                "driverVersion": "10.0.26100.10248"
               }
             ],
             "auxAttributes": {
@@ -745,19 +548,216 @@
           },
           "qtGl": null,
           "log": [
-            "gpu Intel(R) Iris(R) Xe Graphics | NVIDIA GeForce RTX 3060 Laptop GPU | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Intel(R) Iris(R) Xe Graphics | Microsoft Basic Render Driver · gpu_compositing=disabled_software webgl=disabled_off",
-            "renderer loaded {\"nodes\":2,\"text\":\"Native Embed Demo\\nQt Widgets inside an Electron workspace\\n—\\n▢\\n✕\\nHome\\nQt Workspac\"}",
-            "host ready 0x60966 dpi=120 scale=1.25",
-            "state STOPPED -> STARTING (launch requested)",
-            "ready pid=16432 hwnd=0x00750bc6 awareness=per-monitor-v2",
-            "state STARTING -> READY (Qt reported ready)",
-            "[qt-demo] ready pid=16432 hwnd=0x00750bc6 awareness=per-monitor-v2 channel=json-lines",
+            "[qt-demo] token validate start origin=launch length=45",
+            "[qt-demo] ui session strip token=checking gerber=<none> layers=0 source=none",
+            "[qt-demo] token validate result=invalid: unauthorized",
+            "[qt-demo] ui session strip token=invalid gerber=<none> layers=0 source=none",
+            "[qt-demo] session report session-report token=invalid gerber=<none> layers=0",
+            "session: token invalid · 0 layers · - (none)",
             "state READY -> ATTACHING (attach requested)",
-            "[qt-demo] attach command for parent 0x60966",
-            "[qt-demo:native] attached to 0x00060966 [style=0x56000000 exStyle=0x00010000] [parent=0x00060966]",
+            "[qt-demo] attach command for parent 0x7812B0",
+            "[qt-demo:native] host clip-children: 0x004f0836 style 0x14c70000 -> 0x16c70000",
+            "[qt-demo:native] attached to 0x007812b0 [style=0x56000000 exStyle=0x00010000] [parent=0x007812b0]",
             "attached style style=0x56000000 exStyle=0x00010000",
-            "child registered 0x00750bc6 client=1563x594 childDpi=120",
-            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x750BC6)",
+            "child registered 0x009c1198 client=1563x530 childDpi=120",
+            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x9C1198)",
+            "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)"
+          ]
+        },
+        "probe": {
+          "webgl": true,
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "vendor": "Google Inc. (Intel)",
+          "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "softwareLikely": false,
+          "ms200Frames": 0,
+          "contextLost": false,
+          "canvas2d": {
+            "available": true,
+            "ms120Frames": 16
+          },
+          "rafMeanMs": 5.8,
+          "rafP95Ms": 7.2
+        }
+      },
+      "pixels": {
+        "samples": 46920,
+        "markerFraction": 0.0048,
+        "lightFraction": 0.003,
+        "darkFraction": 0.939,
+        "meanLuma": 28.6,
+        "lumaStdDev": 26.8,
+        "verdict": "visible"
+      },
+      "screenshot": "artifacts/screenshots/gpu-mode-C.png",
+      "error": null,
+      "soak": {
+        "seconds": 30,
+        "screenshot": "artifacts/screenshots/gpu-mode-C-soak.png",
+        "pixels": {
+          "samples": 46920,
+          "markerFraction": 0.0048,
+          "lightFraction": 0.003,
+          "darkFraction": 0.939,
+          "meanLuma": 28.6,
+          "lumaStdDev": 26.7,
+          "verdict": "visible"
+        }
+      },
+      "finishedAt": "2026-12-15T22:27:30.7315164+08:00"
+    },
+    {
+      "mode": "D",
+      "startedAt": "2026-12-15T22:27:30.7339755+08:00",
+      "probe": {
+        "attachedAfterMs": 24,
+        "hitTest": "Qt683QWindowOwnDCIcon (0x1E12EC)",
+        "snapshot": {
+          "state": "ATTACHED",
+          "attached": true,
+          "hostVisible": true,
+          "hostHwnd": "0x7D1218",
+          "windowHwnd": "0x2B0844",
+          "qtHwnd": "0x001e12ec",
+          "pid": 33492,
+          "workspace": {
+            "x": 15,
+            "y": 238,
+            "width": 1250,
+            "height": 382,
+            "devicePixelRatio": 1.25
+          },
+          "hostClientSize": {
+            "width": 1563,
+            "height": 478
+          },
+          "childClientSize": {
+            "width": 1563,
+            "height": 478
+          },
+          "devicePixelRatio": 1.25,
+          "dpi": 120,
+          "compositor": {
+            "mode": "D",
+            "label": "Chromium defaults: DirectComposition + GPU compositing",
+            "switches": [],
+            "expectation": "fails: the DirectComposition layer covers the native child"
+          },
+          "gpu": {
+            "collectedAt": "2026-12-15T14:27:31.012Z",
+            "featureStatus": {
+              "2d_canvas": "enabled",
+              "direct_rendering_display_compositor": "disabled_off_ok",
+              "gpu_compositing": "enabled",
+              "multiple_raster_threads": "enabled_on",
+              "opengl": "enabled_on",
+              "rasterization": "enabled",
+              "raw_draw": "disabled_off_ok",
+              "skia_graphite": "disabled_off",
+              "trees_in_viz": "disabled_off",
+              "video_decode": "enabled",
+              "video_encode": "enabled",
+              "vulkan": "disabled_off",
+              "webgl": "enabled",
+              "webgl2": "enabled",
+              "webgpu": "enabled",
+              "webnn": "disabled_off"
+            },
+            "devices": [
+              {
+                "vendorId": 32902,
+                "deviceId": 18086,
+                "deviceString": "Intel(R) Iris(R) Xe Graphics",
+                "driverVersion": "32.0.101.7088"
+              },
+              {
+                "vendorId": 4318,
+                "deviceId": 9568,
+                "deviceString": "NVIDIA GeForce RTX 3060 Laptop GPU",
+                "driverVersion": "32.0.16.1060"
+              },
+              {
+                "vendorId": 32902,
+                "deviceId": 18086,
+                "deviceString": "Intel(R) Iris(R) Xe Graphics",
+                "driverVersion": "32.0.101.7088"
+              },
+              {
+                "vendorId": 32902,
+                "deviceId": 18086,
+                "deviceString": "Intel(R) Iris(R) Xe Graphics",
+                "driverVersion": "32.0.101.7088"
+              },
+              {
+                "vendorId": 32902,
+                "deviceId": 18086,
+                "deviceString": "Intel(R) Iris(R) Xe Graphics",
+                "driverVersion": "32.0.101.7088"
+              },
+              {
+                "vendorId": 32902,
+                "deviceId": 18086,
+                "deviceString": "Intel(R) Iris(R) Xe Graphics",
+                "driverVersion": "32.0.101.7088"
+              },
+              {
+                "vendorId": 5140,
+                "deviceId": 140,
+                "deviceString": "Microsoft Basic Render Driver",
+                "driverVersion": "10.0.26100.10248"
+              }
+            ],
+            "auxAttributes": {
+              "amdSwitchable": false,
+              "canSupportThreadedTextureMailbox": false,
+              "directMLFeatureLevel": "Not supported",
+              "dx12FeatureLevel": "Not supported",
+              "glImplementationParts": "(gl=none,angle=none)",
+              "glResetNotificationStrategy": 0,
+              "hardwareSupportsVulkan": false,
+              "inProcessGpu": true,
+              "initializationTime": 0,
+              "isAsan": false,
+              "isClangCoverage": false,
+              "jpegDecodeAcceleratorSupported": false,
+              "optimus": false,
+              "overlayInfo": {
+                "bgra8OverlaySupport": "NONE",
+                "directComposition": false,
+                "nv12OverlaySupport": "NONE",
+                "p010OverlaySupport": "NONE",
+                "rgb10a2OverlaySupport": "NONE",
+                "supportsOverlays": false,
+                "yuy2OverlaySupport": "NONE"
+              },
+              "passthroughCmdDecoder": false,
+              "sandboxed": false,
+              "skiaBackendType": "None",
+              "subpixelFontRendering": true,
+              "supportsD3dSharedImages": false,
+              "supportsDirectML": false,
+              "supportsDx12": false,
+              "supportsVulkan": false,
+              "targetCpuBits": 64,
+              "visibilityCallbackCallCount": 0,
+              "vulkanVersion": "Not supported"
+            }
+          },
+          "qtGl": null,
+          "log": [
+            "[qt-demo] ui session strip token=checking gerber=<none> layers=0 source=none",
+            "session: token checking · 0 layers · - (none)",
+            "[qt-demo] token validate result=invalid: unauthorized",
+            "[qt-demo] ui session strip token=invalid gerber=<none> layers=0 source=none",
+            "[qt-demo] session report session-report token=invalid gerber=<none> layers=0",
+            "session: token invalid · 0 layers · - (none)",
+            "state READY -> ATTACHING (attach requested)",
+            "[qt-demo] attach command for parent 0x7D1218",
+            "[qt-demo:native] host clip-children: 0x002b0844 style 0x14c70000 -> 0x16c70000",
+            "[qt-demo:native] attached to 0x007d1218 [style=0x56000000 exStyle=0x00010000] [parent=0x007d1218]",
+            "attached style style=0x56000000 exStyle=0x00010000",
+            "child registered 0x001e12ec client=1563x530 childDpi=120",
+            "workspace hit-test -> Qt683QWindowOwnDCIcon (0x1E12EC)",
             "state ATTACHING -> ATTACHED (Qt confirmed attach and GetParent matched the host)"
           ]
         },
@@ -778,12 +778,12 @@
         }
       },
       "pixels": {
-        "samples": 53176,
+        "samples": 46920,
         "markerFraction": 0.0,
         "lightFraction": 0.0,
-        "darkFraction": 0.993,
-        "meanLuma": 13.1,
-        "lumaStdDev": 2.3,
+        "darkFraction": 1.0,
+        "meanLuma": 12.9,
+        "lumaStdDev": 0.2,
         "verdict": "covered"
       },
       "screenshot": "artifacts/screenshots/gpu-mode-D.png",
@@ -792,16 +792,16 @@
         "seconds": 30,
         "screenshot": "artifacts/screenshots/gpu-mode-D-soak.png",
         "pixels": {
-          "samples": 53176,
+          "samples": 46920,
           "markerFraction": 0.0,
           "lightFraction": 0.0,
-          "darkFraction": 0.993,
-          "meanLuma": 13.1,
-          "lumaStdDev": 2.3,
+          "darkFraction": 1.0,
+          "meanLuma": 12.9,
+          "lumaStdDev": 0.2,
           "verdict": "covered"
         }
       },
-      "finishedAt": "2026-12-07T01:38:15.8029180+08:00"
+      "finishedAt": "2026-12-15T22:28:12.5307063+08:00"
     }
   ]
 }

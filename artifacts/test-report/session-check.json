@@ -1,0 +1,147 @@
+{
+  "generatedAt": "2026-12-15T22:30:17.5462043+08:00",
+  "fixtures": {
+    "missing": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\no-such-board",
+    "b": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b",
+    "a": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a"
+  },
+  "expected": {
+    "layersB": 4,
+    "layersA": 6
+  },
+  "checks": [
+    {
+      "name": "Qt is attached after the launch",
+      "ok": true,
+      "detail": {
+        "pid": 16372,
+        "state": "ATTACHED"
+      }
+    },
+    {
+      "name": "the token was validated (not left as \"checking\")",
+      "ok": true,
+      "detail": {
+        "tokenSource": "launch",
+        "tokenDetail": "invalid: unauthorized",
+        "tokenStatus": "invalid"
+      }
+    },
+    {
+      "name": "a token that was never issued is not reported valid",
+      "ok": true,
+      "detail": {
+        "tokenStatus": "invalid"
+      }
+    },
+    {
+      "name": "the Gerber directory reported back is the one that was sent",
+      "ok": true,
+      "detail": {
+        "source": "launch",
+        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a",
+        "ok": true
+      }
+    },
+    {
+      "name": "all 6 fixture layers were loaded",
+      "ok": true,
+      "detail": {
+        "layerCount": 6,
+        "layers": [
+          {
+            "file": "board-B_Cu.gbl",
+            "layer": "B_Cu",
+            "kind": "copper",
+            "bytes": 201
+          },
+          {
+            "file": "board-F_Cu.gtl",
+            "layer": "F_Cu",
+            "kind": "copper",
+            "bytes": 270
+          },
+          {
+            "file": "board-B_Mask.gbs",
+            "layer": "B_Mask",
+            "kind": "mask",
+            "bytes": 186
+          },
+          {
+            "file": "board-F_Mask.gts",
+            "layer": "F_Mask",
+            "kind": "mask",
+            "bytes": 183
+          },
+          {
+            "file": "board-Edge_Cuts.gko",
+            "layer": "Edge_Cuts",
+            "kind": "outline",
+            "bytes": 229
+          },
+          {
+            "file": "board.drl",
+            "layer": "Drill",
+            "kind": "drill",
+            "bytes": 144
+          }
+        ],
+        "expected": 6
+      }
+    },
+    {
+      "name": "the Qt session strip was updated with the verdict and the directory",
+      "ok": true,
+      "detail": {
+        "line": "[22:30:23] [info] [qt] [qt-demo] ui session strip token=invalid gerber=C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a layers=6 source=launch"
+      }
+    },
+    {
+      "name": "the runtime switch kept the same process",
+      "ok": true,
+      "detail": {
+        "pidAfter": 16372,
+        "pidBefore": 16372,
+        "state": "ATTACHED"
+      }
+    },
+    {
+      "name": "the second set (4 layers) replaced the first (6 layers)",
+      "ok": true,
+      "detail": {
+        "layerCount": 4,
+        "expected": 4,
+        "source": "runtime",
+        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b"
+      }
+    },
+    {
+      "name": "the bad directory is reported as an error",
+      "ok": true,
+      "detail": {
+        "error": "missing: C:\\code\\windows-native-embed-demo\\tests\\fixtures\\no-such-board does not exist"
+      }
+    },
+    {
+      "name": "the previously loaded set is still on screen",
+      "ok": true,
+      "detail": {
+        "layerCount": 4,
+        "gerberOk": true,
+        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b"
+      }
+    },
+    {
+      "name": "the workspace screenshot was captured",
+      "ok": true,
+      "detail": {
+        "screenshot": "artifacts/screenshots/16-session-runtime-gerber.png"
+      }
+    }
+  ],
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0
+  }
+}

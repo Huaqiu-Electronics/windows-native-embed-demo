@@ -8,10 +8,11 @@ The point of the demo is the *lifecycle*, not the one-liner: attach, resize, tab
 focus, **real** mouse and keyboard input, detach, reattach, crash, restart, DPI handling,
 packaging — each verified with recorded evidence, not assumed.
 
-Current state: 17/17 automated steps pass, plus a real-input check (5/5) that clicks the
-embedded `+` button and types into the embedded text field, a 4/4 DPI matrix, and a 4-mode
-compositor experiment that keeps the GPU process alive (hardware WebGL, GPU raster) while the
-native window stays correct. Details in `docs/test-report.md` and `docs/gpu-experiment.md`.
+Current state: 20/20 automated steps pass (19 in-app + the web-layer session check), plus a
+real-input check (5/5) that clicks the embedded `+` button and types into the embedded text
+field, a 4/4 DPI matrix, and a 4-mode compositor experiment that keeps the GPU process alive
+(hardware WebGL, GPU raster) while the native window stays correct. Details in
+`docs/test-report.md` and `docs/gpu-experiment.md`.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -60,6 +61,7 @@ native addon are usable.
 | `pnpm dev` | environment check, build, then launch the shell with the Qt binary wired up |
 | `pnpm test` | build (unless `-NoBuild`), run `--demo-autotest`, check for orphaned Qt processes, run the real-input check, print the report |
 | `pnpm input-check` | drive a real mouse click and real keystrokes into the embedded Qt widgets and verify the counter and text field changed |
+| `pnpm session-check` | hand a token + Gerber directory to Qt from the renderer, verify what Qt reported, switch the directory at runtime, then verify a bad path is rejected without losing the loaded set |
 | `pnpm dpi` | run the shell at 100/125/150/200 % device scale and verify native/CSS geometry matches |
 | `pnpm gpu-matrix` | run the four compositor profiles and measure visibility, GPU features, WebGL and raster timings — twice per profile, the second time after a 30 s soak (`-SoakSeconds`) |
 | `pnpm presentation-check` | minimize / occlude / switch tabs / resize the shell and judge the workspace pixels after each transition (`-Mode A\|B`) |
@@ -97,6 +99,25 @@ Qt can also be started with no Electron at all:
 ```powershell
 .\apps\qt-demo\build\bin\qt-demo.exe
 ```
+
+### Handing a DSH session to Qt
+
+The demo also stands in for the *HQDFM LITE* hand-off: the web layer owns the account and
+passes a token plus a Gerber directory into the Qt process, which validates the token and
+shows what it received (`docs/HQDFM-LITE.md` §3.1–§3.3, §4.3; protocol in
+`docs/session-protocol.md`).
+
+1. **DSH session** bar (above the toolbar): paste a token and a Gerber directory, or press
+   **Browse…**. Leave the token empty to reuse the one written by the shell's own login
+   (`%LOCALAPPDATA%\Huaqiu-Electronics\common\access_token.json`).
+2. **Launch Qt** — the token and directory travel as `--dsh-token` / `--dsh-user-id` /
+   `--gerber-path`. The verdict appears twice, and both come from Qt: one line in the Qt
+   window (`token: invalid · gerber: … · 6 layers`) and the `Qt: …` verdict in the bar.
+3. With Qt running, **Load in Qt** switches to another directory — same process, no restart.
+   A path that does not exist is refused and the previously loaded set stays on screen.
+
+Fixtures for a click-through: `tests\fixtures\gerber-a` (6 layers) and
+`tests\fixtures\gerber-b` (4 layers).
 
 ## Three architectural requirements you must not "optimise away"
 
@@ -177,6 +198,9 @@ ever produced. Both live in `NativeEmbedding::ensureKeyboardFocus()` /
 | `DEMO_SHUTDOWN_POLICY` | `terminate` (default) or `detach` on Electron shutdown |
 | `DEMO_COMPOSITOR_MODE` | `A`\|`B`\|`C`\|`D` compositor profile (default `B`, see `docs/gpu-experiment.md`) |
 | `DEMO_CONSOLE_LOG` | `0` mutes the terminal mirror of the event log |
+| `DEMO_DSH_TOKEN` | token the *next* launch carries (the session bar overrides it; empty means "use the DSH login file") |
+| `DEMO_DSH_USER_ID` | userId to pass as `--dsh-user-id` |
+| `DEMO_GERBER_PATH` | Gerber directory to pass as `--gerber-path` (ASCII-safe testing only; the session bar handles spaces and Chinese) |
 | `DEMO_DEBUG_PROTOCOL` | `1` logs every JSON-Lines frame in both directions |
 | `QT_DEMO_TRACE_GEOMETRY` | `1` makes the Qt app log move/resize/paint geometry to stderr |
 | `QT_DEMO_TRACE_WIDGETS` | `1` logs widget rects in window-local **and** physical screen coordinates on attach/resize |
@@ -193,7 +217,7 @@ ever produced. Both live in `NativeEmbedding::ensureKeyboardFocus()` /
 apps/electron-shell/    Electron main + preload + React renderer (esbuild bundles)
 apps/qt-demo/           Qt 6 Widgets demo application (CMake)
 packages/win32-host/    Node-API addon: host HWND, child registration, DPI/DIP conversion
-scripts/                build / dev / clean / doctor / test / input-check / flicker-check / package / capture / dpi
+scripts/                build / dev / clean / doctor / test / input-check / session-check / flicker-check / package / capture / dpi
 docs/                   this spec, architecture notes, acceptance report
 artifacts/              screenshots + machine-readable test reports (kept in git)
 ```
@@ -220,5 +244,6 @@ artifacts/              screenshots + machine-readable test reports (kept in git
 
 * `docs/architecture.md` — HWND ownership, lifecycle state machine, why the compositor matters.
 * `docs/gpu-experiment.md` — the four compositor profiles, what each one breaks, and why B is the default.
-* `docs/test-report.md` — AC-01…AC-20 with evidence, screenshots and known limitations.
+* `docs/session-protocol.md` — the web → Qt session hand-off: launch arguments, commands, events, and how they map onto `docs/HQDFM-LITE.md`.
+* `docs/test-report.md` — AC-01…AC-22 with evidence, screenshots and known limitations.
 * `docs/windows-native-application-embedding-demo-spec.md` — the specification this implements.

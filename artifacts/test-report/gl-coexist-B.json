@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-12-07T01:41:55.5639508+08:00",
+  "generatedAt": "2026-12-15T22:22:38.0876426+08:00",
   "mode": "B",
   "qtGl": {
     "vendor": "Intel",
     "renderer": "Intel(R) Iris(R) Xe Graphics",
     "version": "4.6.0 - Build 32.0.101.7088",
-    "frames": 300,
+    "frames": 314,
     "error": "",
-    "sampledAt": "01:41:23"
+    "sampledAt": "22:22:03"
   },
   "domGl": {
-    "frames": 745,
+    "frames": 764,
     "vendor": "Google Inc. (Intel)",
     "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
     "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
@@ -23,19 +23,19 @@
     {
       "scenario": "attach",
       "pass": true,
-      "qtDelta": 85,
-      "domDelta": 224,
+      "qtDelta": 87,
+      "domDelta": 230,
       "state": "ATTACHED",
       "qt": {
         "vendor": "Intel",
         "renderer": "Intel(R) Iris(R) Xe Graphics",
         "version": "4.6.0 - Build 32.0.101.7088",
-        "frames": 300,
+        "frames": 314,
         "error": "",
-        "sampledAt": "01:41:23"
+        "sampledAt": "22:22:03"
       },
       "dom": {
-        "frames": 745,
+        "frames": 764,
         "vendor": "Google Inc. (Intel)",
         "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
         "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
@@ -47,19 +47,19 @@
     {
       "scenario": "minimize",
       "pass": true,
-      "qtDelta": 84,
-      "domDelta": 222,
+      "qtDelta": 88,
+      "domDelta": 232,
       "state": "ATTACHED",
       "qt": {
         "vendor": "Intel",
         "renderer": "Intel(R) Iris(R) Xe Graphics",
         "version": "4.6.0 - Build 32.0.101.7088",
-        "frames": 646,
+        "frames": 682,
         "error": "",
-        "sampledAt": "01:41:29"
+        "sampledAt": "22:22:10"
       },
       "dom": {
-        "frames": 1547,
+        "frames": 1634,
         "vendor": "Google Inc. (Intel)",
         "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
         "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
@@ -71,19 +71,19 @@
     {
       "scenario": "occlusion",
       "pass": true,
-      "qtDelta": 84,
-      "domDelta": 222,
+      "qtDelta": 89,
+      "domDelta": 235,
       "state": "ATTACHED",
       "qt": {
         "vendor": "Intel",
         "renderer": "Intel(R) Iris(R) Xe Graphics",
         "version": "4.6.0 - Build 32.0.101.7088",
-        "frames": 1285,
+        "frames": 1353,
         "error": "",
-        "sampledAt": "01:41:39"
+        "sampledAt": "22:22:20"
       },
       "dom": {
-        "frames": 3234,
+        "frames": 3406,
         "vendor": "Google Inc. (Intel)",
         "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
         "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
@@ -95,19 +95,19 @@
     {
       "scenario": "tab",
       "pass": true,
-      "qtDelta": 83,
-      "domDelta": 221,
+      "qtDelta": 88,
+      "domDelta": 230,
       "state": "ATTACHED",
       "qt": {
         "vendor": "Intel",
         "renderer": "Intel(R) Iris(R) Xe Graphics",
         "version": "4.6.0 - Build 32.0.101.7088",
-        "frames": 1645,
+        "frames": 1750,
         "error": "",
-        "sampledAt": "01:41:45"
+        "sampledAt": "22:22:27"
       },
       "dom": {
-        "frames": 4044,
+        "frames": 4301,
         "vendor": "Google Inc. (Intel)",
         "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
         "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
@@ -119,19 +119,19 @@
     {
       "scenario": "resize",
       "pass": true,
-      "qtDelta": 84,
-      "domDelta": 222,
+      "qtDelta": 87,
+      "domDelta": 230,
       "state": "ATTACHED",
       "qt": {
         "vendor": "Intel",
         "renderer": "Intel(R) Iris(R) Xe Graphics",
         "version": "4.6.0 - Build 32.0.101.7088",
-        "frames": 2029,
+        "frames": 2161,
         "error": "",
-        "sampledAt": "01:41:51"
+        "sampledAt": "22:22:34"
       },
       "dom": {
-        "frames": 5030,
+        "frames": 5358,
         "vendor": "Google Inc. (Intel)",
         "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
         "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",

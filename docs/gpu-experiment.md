@@ -162,7 +162,7 @@ the 3 s ones, marker included:
 
 ![Mode B after a 30 s soak](../artifacts/screenshots/gpu-mode-B-soak.png)
 
-B also passes the whole acceptance pass (17/17, including real clicks and keystrokes), the
+B also passes the whole acceptance pass (20/20, including real clicks and keystrokes), the
 DPI matrix (4/4) and the packaged smoke test. That is what makes it a candidate for a default
 rather than a curiosity.
 

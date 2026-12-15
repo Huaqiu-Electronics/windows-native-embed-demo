@@ -119,6 +119,16 @@ export async function runAutotest(
     };
   });
 
+  // The launch below is supposed to carry a session, so the web layer fills one in
+  // first -- exactly what the session bar does before "Launch Qt". The token is not a
+  // real credential: AC-21 asserts that it is *not* reported as valid.
+  const sessionToken = 'dsh-e2e-not-a-real-token';
+  const sessionUserId = '1001';
+  const gerberA = path.join(repoRoot, 'tests', 'fixtures', 'gerber-a');
+  const gerberB = path.join(repoRoot, 'tests', 'fixtures', 'gerber-b');
+  const gerberMissing = path.join(repoRoot, 'tests', 'fixtures', 'no-such-board');
+  runtime.setSession({ token: sessionToken, userId: sessionUserId, gerberPath: gerberA });
+
   await step('AC-02', 'AC-02', 'Qt starts as a separate process', async () => {
     await runtime.launch();
     const ok = await waitFor(() => runtime.snapshot().state === 'READY', 20000);
@@ -131,6 +141,58 @@ export async function runAutotest(
         pid: snapshot.pid,
         qtHwnd: snapshot.qtHwnd,
         startedFromElectron: true,
+      },
+      screenshot,
+    };
+  });
+
+  await step('AC-21', 'AC-21', 'Qt accepts the token and Gerber directory handed over by the web layer', async () => {
+    // The token verdict is a network round trip, so the launch is answered with
+    // "checking" first and the real verdict second.
+    const settled = await waitFor(() => {
+      const status = runtime.snapshot().session.tokenStatus;
+      return status !== 'checking' && status !== 'not-supplied';
+    }, 20000);
+    const session = runtime.snapshot().session;
+    await delay(400);
+    const screenshot = await capture(electronHwnd(), '14-session-launch');
+
+    // Cross-check what Qt reported against the directory itself: every file it
+    // listed must exist, and the ones it left out must be the ones it counted as
+    // "other" (README.txt in this fixture).
+    const onDisk = fs.readdirSync(gerberA).filter((name) => fs.statSync(path.join(gerberA, name)).isFile());
+    const reported = session.layers.map((layer) => layer.file);
+    const unreported = onDisk.filter((name) => !reported.includes(name));
+
+    return {
+      ok:
+        settled &&
+        session.tokenProvided &&
+        session.tokenSource === 'launch' &&
+        session.tokenStatus !== 'valid' &&
+        session.userId === sessionUserId &&
+        session.gerberSource === 'launch' &&
+        session.gerberOk &&
+        session.gerberPath === gerberA &&
+        session.layerCount === reported.length &&
+        session.layerCount === onDisk.length - session.otherFileCount &&
+        unreported.length === session.otherFileCount &&
+        reported.every((file) => onDisk.includes(file)),
+      detail: {
+        tokenStatus: session.tokenStatus,
+        tokenDetail: session.tokenDetail,
+        tokenSource: session.tokenSource,
+        tokenProvided: session.tokenProvided,
+        userId: session.userId,
+        gerberPath: session.gerberPath,
+        gerberSource: session.gerberSource,
+        layerCount: session.layerCount,
+        filesOnDisk: onDisk.length,
+        otherFileCount: session.otherFileCount,
+        unreportedFiles: unreported,
+        layers: reported,
+        error: session.error,
+        note: 'The token is a placeholder, so "invalid" or "unavailable" are the correct verdicts; the criterion is that Qt never claims a never-issued token is valid.',
       },
       screenshot,
     };
@@ -295,6 +357,61 @@ export async function runAutotest(
     return {
       ok: snapshot.state === 'ATTACHED' && verification?.isChildOfHost === true,
       detail: { state: snapshot.state, verification },
+      screenshot,
+    };
+  });
+
+  await step('AC-22', 'AC-22', 'The Gerber directory can be switched at runtime, and a bad one is rejected', async () => {
+    const pidBefore = runtime.snapshot().pid;
+    const launched = runtime.snapshot().session;
+    // §4.3: another directory, same process -- no relaunch, no new window.
+    const switched = (await runtime.openGerber(gerberB)).session;
+    await delay(400);
+    const screenshot = await capture(electronHwnd(), '15-session-runtime-gerber');
+
+    const filesInB = fs
+      .readdirSync(gerberB)
+      .filter((name) => fs.statSync(path.join(gerberB, name)).isFile()).length;
+
+    const rejected = (await runtime.openGerber(gerberMissing)).session;
+    const afterReject = runtime.snapshot();
+
+    return {
+      ok:
+        pidBefore !== null &&
+        afterReject.pid === pidBefore &&
+        switched.gerberPath === gerberB &&
+        switched.gerberSource === 'runtime' &&
+        switched.gerberOk &&
+        switched.layerCount > 0 &&
+        switched.layerCount !== launched.layerCount &&
+        switched.layerCount === filesInB &&
+        rejected.error !== null &&
+        rejected.error.startsWith('missing') &&
+        rejected.gerberPath === gerberB &&
+        rejected.layerCount === switched.layerCount &&
+        afterReject.pid === pidBefore,
+      detail: {
+        pid: pidBefore,
+        launch: {
+          gerberPath: launched.gerberPath,
+          layerCount: launched.layerCount,
+          gerberSource: launched.gerberSource,
+        },
+        switched: {
+          gerberPath: switched.gerberPath,
+          layerCount: switched.layerCount,
+          gerberSource: switched.gerberSource,
+          totalBytes: switched.totalBytes,
+          layers: switched.layers.map((layer) => layer.file),
+        },
+        rejected: {
+          error: rejected.error,
+          stillShowing: rejected.gerberPath,
+          layerCount: rejected.layerCount,
+        },
+        note: 'The rejected attempt proves the pane keeps a usable workspace instead of blanking out: the same pid still reports the previous layer set.',
+      },
       screenshot,
     };
   });

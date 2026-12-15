@@ -12,6 +12,7 @@
 #endif
 
 #include <windows.h>
+#include <shellapi.h>
 
 #include <QApplication>
 #include <QJsonObject>
@@ -19,6 +20,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 
 #include "control-channel.h"
@@ -31,6 +33,64 @@ namespace {
 QString HexHandle(quintptr value) {
   return QStringLiteral("0x%1").arg(static_cast<qulonglong>(value), 8, 16,
                                     QLatin1Char('0'));
+}
+
+// Everything the host may hand over at launch (docs/HQDFM-LITE.md §3.2):
+//
+//   --dsh-token <token>       DSH 当前华秋账号 token（不进日志）
+//   --dsh-user-id <id>        identity cross-check
+//   --gerber-path <path>      Gerber 文件或目录，可缺省
+//   --parent-hwnd <hwnd>      start already embedded
+//
+// The real Windows command line is parsed as UTF-16 through CommandLineToArgvW.
+// argv from main() is ANSI: a Chinese path would be decoded through the process
+// code page, which is exactly the "paths with spaces and Chinese characters" case
+// the spec calls out.
+struct LaunchOptions {
+  QString parentHwnd;
+  QString token;
+  QString userId;
+  QString gerberPath;
+};
+
+QStringList CommandLineArguments() {
+  int count = 0;
+  LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &count);
+  QStringList arguments;
+  if (argv == nullptr) {
+    return arguments;
+  }
+  arguments.reserve(count);
+  for (int index = 0; index < count; ++index) {
+    arguments.append(QString::fromWCharArray(argv[index]));
+  }
+  ::LocalFree(argv);
+  return arguments;
+}
+
+// Accepts both `--flag value` and `--flag=value`, so a host that builds one long
+// argument string and one that passes an array both work.
+QString ValueOf(const QStringList& arguments, const QString& flag) {
+  const QString prefix = flag + QLatin1Char('=');
+  for (int index = 1; index < arguments.size(); ++index) {
+    if (arguments.at(index) == flag && index + 1 < arguments.size()) {
+      return arguments.at(index + 1);
+    }
+    if (arguments.at(index).startsWith(prefix)) {
+      return arguments.at(index).mid(prefix.size());
+    }
+  }
+  return QString();
+}
+
+LaunchOptions ParseLaunchOptions() {
+  const QStringList arguments = CommandLineArguments();
+  LaunchOptions options;
+  options.parentHwnd = ValueOf(arguments, QStringLiteral("--parent-hwnd"));
+  options.token = ValueOf(arguments, QStringLiteral("--dsh-token"));
+  options.userId = ValueOf(arguments, QStringLiteral("--dsh-user-id"));
+  options.gerberPath = ValueOf(arguments, QStringLiteral("--gerber-path"));
+  return options;
 }
 
 QString DescribeProcessAwareness() {
@@ -52,21 +112,6 @@ QString DescribeProcessAwareness() {
     default:
       return QStringLiteral("unknown");
   }
-}
-
-// Minimal, dependency-free argument scan: only --parent-hwnd is understood.
-QString ParseParentHwnd(int argc, char* argv[]) {
-  const QString flag = QStringLiteral("--parent-hwnd");
-  for (int index = 1; index < argc; ++index) {
-    const QString argument = QString::fromLocal8Bit(argv[index]);
-    if (argument == flag && index + 1 < argc) {
-      return QString::fromLocal8Bit(argv[index + 1]);
-    }
-    if (argument.startsWith(flag + QLatin1Char('='))) {
-      return argument.mid(flag.size() + 1);
-    }
-  }
-  return QString();
 }
 
 // DPI awareness is fixed before the first HWND exists. PerMonitorV2 is what
@@ -147,7 +192,13 @@ int main(int argc, char* argv[]) {
     application.installEventFilter(trace);
   }
 
-  const QString requestedParent = ParseParentHwnd(argc, argv);
+  const LaunchOptions options = ParseLaunchOptions();
+  ControlChannel::logDiagnostic(
+      QStringLiteral("launch options parent=%1 tokenLength=%2 userId=%3 gerber=%4")
+          .arg(options.parentHwnd.isEmpty() ? QStringLiteral("<none>") : options.parentHwnd)
+          .arg(options.token.size())
+          .arg(options.userId.isEmpty() ? QStringLiteral("<none>") : options.userId)
+          .arg(options.gerberPath.isEmpty() ? QStringLiteral("<none>") : options.gerberPath));
 
   MainWindow window;
   ControlChannel channel;
@@ -207,6 +258,19 @@ int main(int argc, char* argv[]) {
           // repaints everything. No reply, no state change.
           const QString reason = command.value(QStringLiteral("reason")).toString();
           window.handleExposed(reason.isEmpty() ? QStringLiteral("host") : reason);
+          return;
+        }
+
+        if (type == QLatin1String("open-gerber")) {
+          // Runtime Gerber switch (HQDFM-LITE §4.3): the same process, a different
+          // set of files. The reply is emitted by the window as `gerber-opened`,
+          // including the rejected path when the request cannot be honoured.
+          const QString path = command.value(QStringLiteral("path")).toString();
+          QString error;
+          if (!window.openGerberPath(path, &error)) {
+            ControlChannel::logDiagnostic(
+                QStringLiteral("open-gerber rejected: %1").arg(error));
+          }
           return;
         }
 
@@ -280,6 +344,11 @@ int main(int argc, char* argv[]) {
     QCoreApplication::quit();
   });
 
+  // The Qt UI owns the session state; main.cpp only forwards reports verbatim, so
+  // the shell sees exactly what the user sees.
+  QObject::connect(&window, &MainWindow::sessionReported, &window,
+                   [&channel](const QJsonObject& message) { channel.send(message); });
+
   const bool channelActive = channel.start();
 
   window.show();
@@ -292,7 +361,7 @@ int main(int argc, char* argv[]) {
     ready.insert(QStringLiteral("hwnd"), HexHandle(window.nativeHandle()));
     ready.insert(QStringLiteral("channel"), channelActive);
     ready.insert(QStringLiteral("dpiAwareness"), DescribeProcessAwareness());
-    ready.insert(QStringLiteral("requestedParent"), requestedParent);
+    ready.insert(QStringLiteral("requestedParent"), options.parentHwnd);
     channel.send(ready);
   }
   ControlChannel::logDiagnostic(
@@ -302,12 +371,17 @@ int main(int argc, char* argv[]) {
                channelActive ? QStringLiteral("json-lines")
                              : QStringLiteral("disabled")));
 
+  // The hand-off happens before attach so the first frame the user sees in the
+  // workspace already says whether the token was accepted and which directory is
+  // being shown.
+  window.applyLaunchSession(options.token, options.userId, options.gerberPath);
+
   // `--parent-hwnd 0x...` means "start already embedded in this host".
-  if (!requestedParent.isEmpty()) {
+  if (!options.parentHwnd.isEmpty()) {
     QString error;
-    if (window.attachToHost(requestedParent, &error)) {
+    if (window.attachToHost(options.parentHwnd, &error)) {
       QJsonObject extra;
-      extra.insert(QStringLiteral("hostHwnd"), requestedParent);
+      extra.insert(QStringLiteral("hostHwnd"), options.parentHwnd);
       extra.insert(QStringLiteral("style"), window.styleSummary());
       extra.insert(QStringLiteral("origin"), QStringLiteral("command-line"));
       sendState(QStringLiteral("attached"), extra);

@@ -4,14 +4,21 @@ import type { DemoSnapshot } from '../../shared/types';
 
 import { DemoToolbar, ToolbarAction } from './DemoToolbar';
 import { NativeView } from './NativeView';
+import { SessionBar } from './SessionBar';
 import { WebGlBadge } from './WebGlBadge';
 
 interface WorkspaceProps {
   snapshot: DemoSnapshot;
   busy: boolean;
+  token: string;
+  gerberPath: string;
   onAction: (action: ToolbarAction) => void;
   onBounds: (bounds: { x: number; y: number; width: number; height: number; devicePixelRatio: number }) => void;
   onFocusRequest: () => void;
+  onTokenChange: (value: string) => void;
+  onGerberPathChange: (value: string) => void;
+  onBrowse: () => void;
+  onOpenGerber: () => void;
 }
 
 function placeholderFor(snapshot: DemoSnapshot): { title: string; body: ReactElement } {
@@ -65,15 +72,32 @@ function placeholderFor(snapshot: DemoSnapshot): { title: string; body: ReactEle
 export function Workspace({
   snapshot,
   busy,
+  token,
+  gerberPath,
   onAction,
   onBounds,
   onFocusRequest,
+  onTokenChange,
+  onGerberPathChange,
+  onBrowse,
+  onOpenGerber,
 }: WorkspaceProps): ReactElement {
   const showPlaceholder = !snapshot.attached || !snapshot.hostVisible;
   const placeholder = placeholderFor(snapshot);
 
   return (
     <div className="workspace">
+      <SessionBar
+        snapshot={snapshot}
+        token={token}
+        gerberPath={gerberPath}
+        busy={busy}
+        onTokenChange={onTokenChange}
+        onGerberPathChange={onGerberPathChange}
+        onBrowse={onBrowse}
+        onOpenGerber={onOpenGerber}
+      />
+
       <DemoToolbar snapshot={snapshot} busy={busy} onAction={onAction} />
 
       {/*

@@ -150,9 +150,28 @@ export function App(): ReactElement {
   const [snapshot, setSnapshot] = useState<DemoSnapshot | null>(null);
   const [tab, setTab] = useState<TabId>('home');
   const [busy, setBusy] = useState(false);
+  // The session the web layer wants the next launch to carry. It lives here, not in
+  // the SessionBar, because "Launch Qt" is a toolbar action and the two must agree.
+  const [token, setToken] = useState('');
+  const [gerberPath, setGerberPath] = useState('');
 
   const snapshotRef = useRef<DemoSnapshot | null>(null);
+  const sessionRef = useRef({ token: '', gerberPath: '' });
   const hostRequested = useRef(false);
+
+  useEffect(() => {
+    sessionRef.current = { token, gerberPath };
+  }, [token, gerberPath]);
+
+  // Adopt the directory Qt reports when the input is still empty: a launch that
+  // carried `--gerber-path` (from the environment, say) should become visible and
+  // editable instead of leaving the field blank next to a populated pane.
+  useEffect(() => {
+    const reported = snapshot?.session.gerberPath ?? null;
+    if (reported !== null && gerberPath.length === 0) {
+      setGerberPath(reported);
+    }
+  }, [snapshot?.session.gerberPath, gerberPath]);
 
   useEffect(() => {
     const api = window.embedApi;
@@ -208,6 +227,15 @@ export function App(): ReactElement {
     const api = window.embedApi;
     setBusy(true);
     try {
+      if (action === 'launch') {
+        // The session travels with the process. Storing it first means the command
+        // line and the pane can never disagree about which token/directory was
+        // asked for (docs/HQDFM-LITE.md §3.2).
+        await api.setSession({
+          token: sessionRef.current.token,
+          gerberPath: sessionRef.current.gerberPath,
+        });
+      }
       const next = await api[action]();
       if (next) {
         snapshotRef.current = next;
@@ -215,6 +243,35 @@ export function App(): ReactElement {
       }
     } catch {
       // The main process logs the failure and pushes an updated snapshot.
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const handleBrowse = useCallback(async () => {
+    const picked = await window.embedApi.pickGerberDir();
+    if (picked !== null) {
+      setGerberPath(picked);
+    }
+  }, []);
+
+  /** Runtime switch: the process keeps running, only the directory changes (§4.3). */
+  const handleOpenGerber = useCallback(async () => {
+    const api = window.embedApi;
+    const target = sessionRef.current.gerberPath.trim();
+    if (target.length === 0) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.setSession({ gerberPath: target });
+      const next = await api.openGerber(target);
+      if (next) {
+        snapshotRef.current = next;
+        setSnapshot(next);
+      }
+    } catch {
+      // Reported through the main process log and the Qt session report.
     } finally {
       setBusy(false);
     }
@@ -251,9 +308,15 @@ export function App(): ReactElement {
           <Workspace
             snapshot={snapshot}
             busy={busy}
+            token={token}
+            gerberPath={gerberPath}
             onAction={handleAction}
             onBounds={handleBounds}
             onFocusRequest={handleFocusRequest}
+            onTokenChange={setToken}
+            onGerberPathChange={setGerberPath}
+            onBrowse={handleBrowse}
+            onOpenGerber={handleOpenGerber}
           />
         ) : null}
         {tab === 'qt' && !snapshot ? (
