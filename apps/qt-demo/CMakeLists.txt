@@ -21,12 +21,12 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 # demo also builds on machines that only have Qt 5.15. The sources stick to the API
 # shared by both versions and use QT_VERSION guards where the two differ
 # (QMouseEvent::position()/globalPosition(), QWidget::nativeEvent()).
-find_package(Qt6 6.5 QUIET COMPONENTS Widgets OpenGL OpenGLWidgets)
+find_package(Qt6 6.5 QUIET COMPONENTS Widgets OpenGL OpenGLWidgets Network)
 if(Qt6_FOUND)
     set(QT_DEMO_QT_MAJOR 6)
     message(STATUS "qt-demo: using Qt6 (${Qt6_VERSION})")
 else()
-    find_package(Qt5 5.15 REQUIRED COMPONENTS Widgets OpenGL)
+    find_package(Qt5 5.15 REQUIRED COMPONENTS Widgets OpenGL Network)
     set(QT_DEMO_QT_MAJOR 5)
     message(STATUS "qt-demo: using Qt5 (${Qt5_VERSION})")
 endif()
@@ -45,6 +45,8 @@ set(QT_DEMO_SOURCES
     src/native-embedding.h
     src/control-channel.cpp
     src/control-channel.h
+    src/token-validator.cpp
+    src/token-validator.h
 )
 
 # WIN32 => /SUBSYSTEM:WINDOWS. The control channel talks to the parent process
@@ -54,11 +56,11 @@ add_executable(qt-demo WIN32 ${QT_DEMO_SOURCES} resources/app.rc)
 
 if(QT_DEMO_QT_MAJOR EQUAL 6)
     target_link_libraries(qt-demo PRIVATE Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets
-        user32 dwmapi imm32)
+        Qt6::Network user32 dwmapi imm32)
 else()
     # Qt 5 has no separate OpenGLWidgets module: QOpenGLWidget lives in QtWidgets.
     target_link_libraries(qt-demo PRIVATE Qt5::Widgets Qt5::OpenGL
-        user32 dwmapi imm32)
+        Qt5::Network user32 dwmapi imm32)
 endif()
 
 target_compile_definitions(qt-demo PRIVATE

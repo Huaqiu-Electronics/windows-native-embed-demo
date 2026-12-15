@@ -14,6 +14,7 @@
 #include "control-channel.h"
 #include "gl-preview.h"
 #include "native-embedding.h"
+#include "token-validator.h"
 
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -38,6 +39,8 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QWidget>
+
+#include <optional>
 
 namespace {
 
@@ -205,6 +208,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   resize(1080, 760);
 
   embedding_ = new NativeEmbedding(this);
+  tokenValidator_ = new TokenValidator(this);
   startedAt_ = QDateTime::currentMSecsSinceEpoch();
 
   // Application-wide so a click on any child widget (not just the window itself)
@@ -410,6 +414,35 @@ void MainWindow::buildUi() {
   inputLayout->addWidget(selectionLabel_);
   outer->addWidget(MakeCard(QStringLiteral("TEXT INPUT"), inputContent));
 
+  // ---- token validation ---------------------------------------------------
+  // The same contract as @huaqiu/dsh-auth: a short-TTL cache, one shared request
+  // per token, and a network failure that is reported as "unavailable" instead
+  // of "invalid".
+  tokenInput_ = new QLineEdit();
+  tokenInput_->setPlaceholderText(
+      QStringLiteral("Paste an access token to validate against eda.cn…"));
+  auto* validateButton = new QPushButton(QStringLiteral("Validate"));
+  connect(validateButton, &QPushButton::clicked, this, &MainWindow::validateToken);
+  tokenStatusLabel_ = new QLabel(QStringLiteral("No validation requested yet."), nullptr);
+  tokenStatusLabel_->setObjectName(QStringLiteral("hintLabel"));
+  tokenStatusLabel_->setWordWrap(true);
+  tokenStatusLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
+  auto* tokenRow = new QWidget();
+  auto* tokenRowLayout = new QHBoxLayout(tokenRow);
+  tokenRowLayout->setContentsMargins(0, 0, 0, 0);
+  tokenRowLayout->setSpacing(8);
+  tokenRowLayout->addWidget(tokenInput_, 1);
+  tokenRowLayout->addWidget(validateButton);
+
+  auto* tokenContent = new QWidget();
+  auto* tokenLayout = new QVBoxLayout(tokenContent);
+  tokenLayout->setContentsMargins(0, 0, 0, 0);
+  tokenLayout->setSpacing(4);
+  tokenLayout->addWidget(tokenRow);
+  tokenLayout->addWidget(tokenStatusLabel_);
+  outer->addWidget(MakeCard(QStringLiteral("TOKEN VALIDATION"), tokenContent));
+
   // ---- notes + events -----------------------------------------------------
   auto* splitRow = new QHBoxLayout();
   splitRow->setSpacing(14);
@@ -502,6 +535,25 @@ void MainWindow::bumpCounter(int delta) {
   // click arrived instead of inferring it from a screenshot.
   ControlChannel::logDiagnostic(
       QStringLiteral("counter %1 (button clicked)").arg(counter_));
+}
+
+void MainWindow::validateToken() {
+  const QString token = tokenInput_->text().trimmed();
+  tokenStatusLabel_->setText(QStringLiteral("Validating…"));
+
+  // The token itself never goes into the log; only its length does.
+  ControlChannel::logDiagnostic(
+      QStringLiteral("token validate requested length=%1").arg(token.size()));
+
+  // Unknown expiry: an absent `session.expiresAt` must not be treated as expired.
+  // An empty token is reported by the validator itself, like the TypeScript one.
+  tokenValidator_->validate(
+      token, std::nullopt, [this](const AuthValidationResult& result) {
+        tokenStatusLabel_->setText(result.describe());
+        appendEvent(QStringLiteral("Token validation: %1").arg(result.describe()));
+        ControlChannel::logDiagnostic(
+            QStringLiteral("token validate result=%1").arg(result.describe()));
+      });
 }
 
 namespace {
