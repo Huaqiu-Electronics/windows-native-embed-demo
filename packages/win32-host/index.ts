@@ -44,6 +44,7 @@ interface NativeAddon {
   resize(hostHwnd: string, bounds: Record<string, number>): NativeHostInfo;
   registerChild(hostHwnd: string, childHwnd: string): NativeHostInfo;
   unregisterChild(hostHwnd: string): NativeHostInfo;
+  findChild(hostHwnd: string): { hwnd: string } | null;
   setVisible(hostHwnd: string, visible: boolean): { hostHwnd: string; visible: boolean };
   focus(hostHwnd: string): FocusResult;
   raise(hostHwnd: string): RaiseResult;
@@ -153,6 +154,10 @@ export function createWin32Host(options: Win32HostOptions = {}): Win32HostApi {
 
     unregisterChild(hostHwnd) {
       return native.unregisterChild(assertHwnd(hostHwnd, 'hostHwnd'));
+    },
+
+    findChild(hostHwnd) {
+      return native.findChild(assertHwnd(hostHwnd, 'hostHwnd'));
     },
 
     setVisible(hostHwnd, visible) {

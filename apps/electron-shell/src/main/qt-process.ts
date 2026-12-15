@@ -31,7 +31,7 @@ export class QtProcess extends EventEmitter {
     return this.#child !== null && this.#child.exitCode === null && !this.#child.killed;
   }
 
-  start(executable: string, args: string[] = []): number {
+  start(executable: string, args: string[] = [], env: NodeJS.ProcessEnv = {}): number {
     if (this.isRunning()) {
       throw new Error('Qt process is already running');
     }
@@ -40,6 +40,7 @@ export class QtProcess extends EventEmitter {
     const child = spawn(executable, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      env: { ...process.env, ...env },
     });
     this.#child = child;
 

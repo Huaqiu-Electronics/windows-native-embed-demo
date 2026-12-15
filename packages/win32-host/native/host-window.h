@@ -50,6 +50,12 @@ void ResizeHost(HostWindow* host, const RectPx& bounds);
 // Registers the embedded child and immediately fits it to the host client area.
 bool RegisterChild(HostWindow* host, HWND child, std::string* error);
 
+// Finds the embedded application's window: the first visible direct child of the
+// host whose class name starts with "Qt5". Used when the child cannot announce
+// itself (third-party Qt programs without a control channel). Returns nullptr
+// when nothing is embedded yet.
+HWND FindEmbeddedChild(HWND hostHwnd);
+
 // Forgets the child. The child window itself is *not* touched: reparenting it
 // back to the desktop is the Qt process' responsibility.
 void UnregisterChild(HostWindow* host);

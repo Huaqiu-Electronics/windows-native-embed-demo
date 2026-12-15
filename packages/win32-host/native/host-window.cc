@@ -2,6 +2,7 @@
 
 #include "host-window.h"
 
+#include <cwchar>
 #include <unordered_map>
 #include <vector>
 
@@ -74,12 +75,14 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT message, WPARAM wparam,
       // Keyboard focus must land in the embedded application whenever the host
       // itself is focused by the shell.
       if (self != nullptr && self->child != nullptr && ::IsWindow(self->child)) {
+        RaiseToTop(self);
         ::SetFocus(self->child);
       }
       return 0;
     }
     case WM_MOUSEACTIVATE: {
       if (self != nullptr && self->child != nullptr && ::IsWindow(self->child)) {
+        RaiseToTop(self);
         ::SetFocus(self->child);
       }
       return MA_ACTIVATE;
@@ -273,6 +276,10 @@ void SetVisible(HostWindow* host, bool visible) {
     // Coming back from SW_HIDE, Chromium usually re-created its content window in
     // the meantime, so the host has to be put back on top before it is seen.
     RaiseToTop(host);
+    // Pixels are discarded while the host is hidden; force the whole surface
+    // (including the embedded child) to repaint instead of showing the brush.
+    ::RedrawWindow(host->hwnd, nullptr, nullptr,
+                   RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
   }
 }
 
@@ -285,9 +292,19 @@ bool RaiseToTop(HostWindow* host) {
   if (::GetWindow(host->hwnd, GW_HWNDPREV) == nullptr) {
     return true;
   }
-  return ::SetWindowPos(host->hwnd, HWND_TOP, 0, 0, 0, 0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
-                            SWP_NOOWNERZORDER) != FALSE;
+  const bool raised =
+      ::SetWindowPos(host->hwnd, HWND_TOP, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                         SWP_NOOWNERZORDER) != FALSE;
+  if (raised) {
+    // Covering discards the pixels of everything underneath. Re-ordering alone
+    // only makes the host repaint its background, which leaves the embedded child
+    // black until something else invalidates it. Invalidate the whole surface
+    // synchronously so the uncovered frame is correct immediately.
+    ::RedrawWindow(host->hwnd, nullptr, nullptr,
+                   RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+  }
+  return raised;
 }
 
 HWND WindowAtClientCentre(HostWindow* host, std::string* className) {
@@ -423,6 +440,35 @@ bool SyncChild(HostWindow* host) {
   ::RedrawWindow(host->child, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
   return true;
+}
+
+HWND FindEmbeddedChild(HWND hostHwnd) {
+  if (hostHwnd == nullptr || !::IsWindow(hostHwnd)) {
+    return nullptr;
+  }
+  struct Search {
+    HWND host = nullptr;
+    HWND found = nullptr;
+  } search;
+  search.host = hostHwnd;
+  ::EnumChildWindows(
+      hostHwnd,
+      [](HWND candidate, LPARAM param) -> BOOL {
+        Search* state = reinterpret_cast<Search*>(param);
+        if (::GetParent(candidate) != state->host ||
+            !::IsWindowVisible(candidate)) {
+          return TRUE;
+        }
+        wchar_t className[128] = {};
+        ::GetClassNameW(candidate, className, 128);
+        if (std::wcsncmp(className, L"Qt5", 3) == 0) {
+          state->found = candidate;
+          return FALSE;
+        }
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&search));
+  return search.found;
 }
 
 }  // namespace host

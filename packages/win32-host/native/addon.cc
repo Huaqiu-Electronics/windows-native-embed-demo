@@ -415,6 +415,41 @@ napi_value UnregisterChild(napi_env env, napi_callback_info info) {
                        static_cast<double>(hostWindow->dpi) / 96.0, false, css);
 }
 
+// findChild(hostHwnd: string) -> { hwnd: string } | null
+// Discovers the embedded Qt window by class name; the fallback for programs that
+// cannot send an `attached` event over stdin.
+napi_value FindChild(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1] = {nullptr};
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok ||
+      argc < 1) {
+    return Throw(env, "findChild(hostHwnd) requires 1 argument");
+  }
+
+  host::PruneDeadHosts();
+
+  HWND hostHwnd = nullptr;
+  std::string error;
+  if (!ParseHwndArg(env, argv[0], &hostHwnd, &error)) {
+    return Throw(env, "findChild: " + error);
+  }
+  if (host::Find(hostHwnd) == nullptr) {
+    return Throw(env, "findChild: unknown or destroyed host " +
+                          w32::FormatHwnd(hostHwnd));
+  }
+
+  const HWND child = host::FindEmbeddedChild(hostHwnd);
+  if (child == nullptr) {
+    napi_value nullValue = nullptr;
+    napi_get_null(env, &nullValue);
+    return nullValue;
+  }
+
+  napi_value result = MakeObject(env);
+  SetString(env, result, "hwnd", w32::FormatHwnd(child));
+  return result;
+}
+
 // setVisible(hostHwnd: string, visible: boolean) -> { hostHwnd, visible }
 napi_value SetVisible(napi_env env, napi_callback_info info) {
   size_t argc = 2;
@@ -744,6 +779,8 @@ napi_value Init(napi_env env, napi_value exports) {
        napi_default, nullptr},
       {"unregisterChild", nullptr, UnregisterChild, nullptr, nullptr, nullptr,
        napi_default, nullptr},
+      {"findChild", nullptr, FindChild, nullptr, nullptr, nullptr, napi_default,
+       nullptr},
       {"setVisible", nullptr, SetVisible, nullptr, nullptr, nullptr, napi_default,
        nullptr},
       {"focus", nullptr, Focus, nullptr, nullptr, nullptr, napi_default, nullptr},
