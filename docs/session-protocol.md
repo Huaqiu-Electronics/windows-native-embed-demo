@@ -17,6 +17,7 @@
 | `--dsh-token <token>` | 是（本 demo 允许缺省，见下） | DSH 签发的访问令牌。**不进日志、不上屏**，只以长度形式出现在诊断里 |
 | `--dsh-user-id <id>` | 是 | 令牌归属用户，原样回显在 Qt UI 与回报事件里 |
 | `--gerber-path <path>` | 否 | Gerber 单文件或目录，支持空格与中文；缺省时进入空白工作区 |
+| `--theme <light\|dark>` | 否 | 宿主主题偏好。壳侧取 Electron `nativeTheme.shouldUseDarkColors`（跟随系统；`DEMO_THEME=light\|dark` 可钉死用于自动检查）。本 demo 的 Qt 侧只把收到的值显示在会话条（`theme: dark`）并在事件里回显，不改 Qt 配色 |
 | `--wnd_id <id>` | 是（宿主侧） | 宿主窗口标识。本 demo 用等价的 `--parent-hwnd <hwnd>` 直接给出宿主窗口句柄；两者都是"挂到哪个工作区"的答案 |
 
 `--flag value` 与 `--flag=value` 两种写法都接受。缺 token 时 Qt 不做任何登录动作，直接在会话条上写 `token: not-supplied`——§3.1 明确禁止弹登录框，也禁止让普通 UI 页去要账号密码。
@@ -73,6 +74,7 @@ Qt 的回应有两种，都走事件方向：
 | `tokenDetail` | string | 人可读的原因，例如 `invalid: unauthorized`、`invalid: expired`、`token validation: request timed out` |
 | `tokenSource` | string | `launch` \| `runtime` \| `none` \| `ui`（Re-check 触发） |
 | `userId` | string | 归属用户 |
+| `theme` | string | 宿主主题偏好回显：`light` \| `dark` \| `unknown`（收到的值不是这两个）\| `not-supplied`（没收到 `--theme`） |
 | `gerberPath` | string | **原样回显**宿主给的路径，即使不可用 |
 | `gerberSource` | string | `launch` \| `runtime` \| `none` |
 | `gerberOk` | bool | 目录/文件是否被接受 |

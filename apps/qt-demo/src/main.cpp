@@ -40,6 +40,7 @@ QString HexHandle(quintptr value) {
 //   --dsh-token <token>       DSH 当前华秋账号 token（不进日志）
 //   --dsh-user-id <id>        identity cross-check
 //   --gerber-path <path>      Gerber 文件或目录，可缺省
+//   --theme <light|dark>      宿主主题偏好，可缺省；本 demo 只在 GUI 上显示收到的值
 //   --parent-hwnd <hwnd>      start already embedded
 //
 // The real Windows command line is parsed as UTF-16 through CommandLineToArgvW.
@@ -51,6 +52,7 @@ struct LaunchOptions {
   QString token;
   QString userId;
   QString gerberPath;
+  QString theme;
 };
 
 QStringList CommandLineArguments() {
@@ -90,6 +92,7 @@ LaunchOptions ParseLaunchOptions() {
   options.token = ValueOf(arguments, QStringLiteral("--dsh-token"));
   options.userId = ValueOf(arguments, QStringLiteral("--dsh-user-id"));
   options.gerberPath = ValueOf(arguments, QStringLiteral("--gerber-path"));
+  options.theme = ValueOf(arguments, QStringLiteral("--theme"));
   return options;
 }
 
@@ -194,11 +197,12 @@ int main(int argc, char* argv[]) {
 
   const LaunchOptions options = ParseLaunchOptions();
   ControlChannel::logDiagnostic(
-      QStringLiteral("launch options parent=%1 tokenLength=%2 userId=%3 gerber=%4")
+      QStringLiteral("launch options parent=%1 tokenLength=%2 userId=%3 gerber=%4 theme=%5")
           .arg(options.parentHwnd.isEmpty() ? QStringLiteral("<none>") : options.parentHwnd)
           .arg(options.token.size())
           .arg(options.userId.isEmpty() ? QStringLiteral("<none>") : options.userId)
-          .arg(options.gerberPath.isEmpty() ? QStringLiteral("<none>") : options.gerberPath));
+          .arg(options.gerberPath.isEmpty() ? QStringLiteral("<none>") : options.gerberPath)
+          .arg(options.theme.isEmpty() ? QStringLiteral("<none>") : options.theme));
 
   MainWindow window;
   ControlChannel channel;
@@ -373,7 +377,9 @@ int main(int argc, char* argv[]) {
 
   // The hand-off happens before attach so the first frame the user sees in the
   // workspace already says whether the token was accepted and which directory is
-  // being shown.
+  // being shown. The host theme preference is recorded first so the very first
+  // `session-report` already carries it.
+  window.setHostTheme(options.theme);
   window.applyLaunchSession(options.token, options.userId, options.gerberPath);
 
   // `--parent-hwnd 0x...` means "start already embedded in this host".

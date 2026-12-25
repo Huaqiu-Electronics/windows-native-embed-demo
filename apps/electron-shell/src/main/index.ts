@@ -4,7 +4,7 @@
 // build the demo runtime -> register the validated IPC surface -> (optionally)
 // run the automated acceptance pass.
 
-import { app, net, protocol } from 'electron';
+import { app, nativeTheme, net, protocol } from 'electron';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -17,6 +17,15 @@ import { WindowManager } from './window-manager';
 const AUTOTEST = process.argv.includes('--demo-autotest');
 
 app.setAppUserModelId('com.windows-native-embed-demo.shell');
+
+// The host's theme preference follows the OS through Electron's `nativeTheme`
+// (the same source Chromium's prefers-color-scheme uses) and is handed to Qt as
+// `--theme light|dark` on every launch. `DEMO_THEME=light|dark` pins it so the
+// automated checks assert a deterministic value instead of the desktop's setting.
+const THEME_OVERRIDE = process.env.DEMO_THEME === 'light' || process.env.DEMO_THEME === 'dark' ? process.env.DEMO_THEME : null;
+if (THEME_OVERRIDE !== null) {
+  nativeTheme.themeSource = THEME_OVERRIDE;
+}
 
 // A GDI-rendered child HWND (the embedded Qt window) can never appear on top of
 // Chromium's DirectComposition layer: that layer lives in a WS_EX_LAYERED child

@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-15T23:30:36.8757195+08:00",
+  "generatedAt": "2026-12-25T15:50:23.4615533+08:00",
   "fixtures": {
     "a": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a",
     "b": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b",
     "missing": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\no-such-board"
   },
   "expected": {
-    "layersB": 4,
-    "layersA": 6
+    "layersA": 6,
+    "layersB": 4
   },
   "checks": [
     {
@@ -15,7 +15,7 @@
       "ok": true,
       "detail": {
         "state": "ATTACHED",
-        "pid": 2260
+        "pid": 21856
       }
     },
     {
@@ -23,8 +23,8 @@
       "ok": true,
       "detail": {
         "tokenStatus": "unavailable",
-        "tokenSource": "launch",
-        "tokenDetail": "unavailable: token validation: TLS initialization failed"
+        "tokenDetail": "unavailable: token validation: TLS initialization failed",
+        "tokenSource": "launch"
       }
     },
     {
@@ -38,17 +38,17 @@
       "name": "the Gerber directory reported back is the one that was sent",
       "ok": true,
       "detail": {
-        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a",
         "ok": true,
-        "source": "launch"
+        "source": "launch",
+        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a"
       }
     },
     {
       "name": "all 6 fixture layers were loaded",
       "ok": true,
       "detail": {
-        "layerCount": 6,
         "expected": 6,
+        "layerCount": 6,
         "layers": [
           {
             "file": "board-B_Cu.gbl",
@@ -90,27 +90,42 @@
       }
     },
     {
+      "name": "the host theme preference was handed over and echoed back by Qt",
+      "ok": true,
+      "detail": {
+        "theme": "dark",
+        "expected": "dark"
+      }
+    },
+    {
       "name": "the Qt session strip was updated with the verdict and the directory",
       "ok": true,
       "detail": {
-        "line": "[23:30:42] [info] [qt] [qt-demo] ui session strip token=unavailable gerber=C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a layers=6 source=launch"
+        "line": "[15:50:29] [info] [qt] [qt-demo] ui session strip token=unavailable gerber=C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a layers=6 source=launch theme=dark"
+      }
+    },
+    {
+      "name": "the Qt session strip shows the theme it received",
+      "ok": true,
+      "detail": {
+        "line": "[15:50:29] [info] [qt] [qt-demo] ui session strip token=unavailable gerber=C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-a layers=6 source=launch theme=dark"
       }
     },
     {
       "name": "the runtime switch kept the same process",
       "ok": true,
       "detail": {
+        "pidBefore": 21856,
         "state": "ATTACHED",
-        "pidBefore": 2260,
-        "pidAfter": 2260
+        "pidAfter": 21856
       }
     },
     {
       "name": "the second set (4 layers) replaced the first (6 layers)",
       "ok": true,
       "detail": {
-        "layerCount": 4,
         "expected": 4,
+        "layerCount": 4,
         "source": "runtime",
         "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b"
       }
@@ -126,9 +141,9 @@
       "name": "the previously loaded set is still on screen",
       "ok": true,
       "detail": {
+        "gerberOk": true,
         "layerCount": 4,
-        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b",
-        "gerberOk": true
+        "gerberPath": "C:\\code\\windows-native-embed-demo\\tests\\fixtures\\gerber-b"
       }
     },
     {
@@ -140,8 +155,8 @@
     }
   ],
   "summary": {
-    "total": 11,
-    "passed": 11,
+    "total": 13,
+    "passed": 13,
     "failed": 0
   }
 }

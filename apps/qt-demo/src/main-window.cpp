@@ -141,12 +141,16 @@ QFrame#sessionStrip {
   border-left: 3px solid #2F6BFF;
   border-radius: 6px;
 }
-QLabel#sessionStatus, QLabel#sessionPath, QLabel#sessionMeta {
+QLabel#sessionStatus, QLabel#sessionTheme, QLabel#sessionPath, QLabel#sessionMeta {
   font-family: "Cascadia Mono", "Consolas", monospace;
   font-size: 12px;
 }
 QLabel#sessionStatus {
   color: #8A90A0;
+  font-weight: 600;
+}
+QLabel#sessionTheme {
+  color: #C9CEDA;
   font-weight: 600;
 }
 QLabel#sessionPath {
@@ -363,6 +367,8 @@ void MainWindow::buildUi() {
 
   sessionStatusLabel_ = new QLabel(QStringLiteral("token: not-supplied"), sessionStrip);
   sessionStatusLabel_->setObjectName(QStringLiteral("sessionStatus"));
+  themeLabel_ = new QLabel(QStringLiteral("theme: not-supplied"), sessionStrip);
+  themeLabel_->setObjectName(QStringLiteral("sessionTheme"));
   sessionPathLabel_ = new QLabel(QStringLiteral("gerber: (none)"), sessionStrip);
   sessionPathLabel_->setObjectName(QStringLiteral("sessionPath"));
   sessionPathLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -370,6 +376,7 @@ void MainWindow::buildUi() {
   sessionMetaLabel_->setObjectName(QStringLiteral("sessionMeta"));
 
   stripLayout->addWidget(sessionStatusLabel_);
+  stripLayout->addWidget(themeLabel_);
   stripLayout->addWidget(sessionPathLabel_, 1);
   stripLayout->addWidget(sessionMetaLabel_);
   outer->addWidget(sessionStrip);
@@ -637,6 +644,8 @@ QWidget* MainWindow::buildSessionCard() {
   sessionTokenDetailLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
   sessionUserLabel_ = new QLabel(QStringLiteral("user —"), nullptr);
   sessionUserLabel_->setObjectName(QStringLiteral("hintLabel"));
+  sessionThemeLabel_ = new QLabel(QStringLiteral("theme —"), nullptr);
+  sessionThemeLabel_->setObjectName(QStringLiteral("hintLabel"));
   revalidateButton_ = new QPushButton(QStringLiteral("Re-check"), nullptr);
   revalidateButton_->setEnabled(false);
   connect(revalidateButton_, &QPushButton::clicked, this,
@@ -644,6 +653,7 @@ QWidget* MainWindow::buildSessionCard() {
 
   tokenRow->addWidget(sessionTokenLabel_);
   tokenRow->addWidget(sessionUserLabel_);
+  tokenRow->addWidget(sessionThemeLabel_);
   tokenRow->addWidget(sessionTokenDetailLabel_, 1);
   tokenRow->addWidget(revalidateButton_);
   layout->addLayout(tokenRow);
@@ -668,6 +678,21 @@ QWidget* MainWindow::buildSessionCard() {
   layout->addWidget(layerList_);
 
   return MakeCard(QStringLiteral("DSH SESSION"), content);
+}
+
+void MainWindow::setHostTheme(const QString& theme) {
+  const QString normalised = theme.trimmed().toLower();
+  if (normalised.isEmpty()) {
+    hostTheme_ = QStringLiteral("not-supplied");
+  } else if (normalised == QLatin1String("light") || normalised == QLatin1String("dark")) {
+    hostTheme_ = normalised;
+  } else {
+    hostTheme_ = QStringLiteral("unknown");
+  }
+  ControlChannel::logDiagnostic(
+      QStringLiteral("host theme: received '%1' -> %2").arg(theme, hostTheme_));
+  appendEvent(QStringLiteral("Host theme preference: %1").arg(hostTheme_));
+  updateSessionUi();
 }
 
 void MainWindow::applyLaunchSession(const QString& token, const QString& userId,
@@ -778,6 +803,9 @@ void MainWindow::updateSessionUi() {
 
   sessionStatusLabel_->setText(QStringLiteral("token: %1").arg(tokenStatus_));
   sessionStatusLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(colour));
+  if (themeLabel_ != nullptr) {
+    themeLabel_->setText(QStringLiteral("theme: %1").arg(hostTheme_));
+  }
 
   const QString path = gerber_.requestedPath;
   sessionPathLabel_->setText(
@@ -800,6 +828,7 @@ void MainWindow::updateSessionUi() {
     sessionUserLabel_->setText(
         sessionUserId_.isEmpty() ? QStringLiteral("user —")
                                  : QStringLiteral("user %1").arg(sessionUserId_));
+    sessionThemeLabel_->setText(QStringLiteral("theme %1").arg(hostTheme_));
     sessionTokenDetailLabel_->setText(
         QStringLiteral("%1 · source %2").arg(tokenDetail_, tokenSource_));
     revalidateButton_->setEnabled(!sessionToken_.isEmpty() && !validator_->busy());
@@ -829,10 +858,10 @@ void MainWindow::updateSessionUi() {
   // Proof for a headless check that the *widgets* were updated, not only the event:
   // this line is written by the same function that sets the labels.
   ControlChannel::logDiagnostic(
-      QStringLiteral("ui session strip token=%1 gerber=%2 layers=%3 source=%4")
+      QStringLiteral("ui session strip token=%1 gerber=%2 layers=%3 source=%4 theme=%5")
           .arg(tokenStatus_, path.isEmpty() ? QStringLiteral("<none>") : path)
           .arg(gerber_.ok() ? gerber_.layers.size() : 0)
-          .arg(gerberSource_));
+          .arg(gerberSource_, hostTheme_));
 }
 
 QJsonObject MainWindow::sessionJson(const QString& type) const {
@@ -843,6 +872,7 @@ QJsonObject MainWindow::sessionJson(const QString& type) const {
   payload.insert(QStringLiteral("tokenDetail"), tokenDetail_);
   payload.insert(QStringLiteral("tokenSource"), tokenSource_);
   payload.insert(QStringLiteral("userId"), sessionUserId_);
+  payload.insert(QStringLiteral("theme"), hostTheme_);
   payload.insert(QStringLiteral("gerberPath"), gerber_.requestedPath);
   payload.insert(QStringLiteral("gerberSource"), gerberSource_);
   payload.insert(QStringLiteral("gerberOk"), gerber_.ok());

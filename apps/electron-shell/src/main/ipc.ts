@@ -2,7 +2,7 @@
 // native host, Qt process) and exposes it to the renderer over a small,
 // explicitly validated IPC surface.
 
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron';
 import * as path from 'node:path';
 
 import { readDshCredentials } from './dsh-session';
@@ -17,6 +17,7 @@ import {
   GerberLayerInfo,
   GpuInfo,
   HostInitResult,
+  HostTheme,
   IPC,
   LifecycleState,
   LogEntry,
@@ -52,6 +53,7 @@ const TOKEN_STATUSES: SessionTokenStatus[] = [
   'unavailable',
 ];
 const SOURCES: SessionSource[] = ['launch', 'runtime', 'none'];
+const HOST_THEMES: HostTheme[] = ['light', 'dark', 'unknown', 'not-supplied'];
 
 function nonEmpty(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
@@ -94,6 +96,7 @@ function emptySession(): SessionInfo {
     tokenProvided: false,
     tokenSource: 'none',
     userId: null,
+    theme: 'not-supplied',
     gerberPath: null,
     gerberSource: 'none',
     gerberOk: false,
@@ -644,10 +647,11 @@ export class DemoRuntime {
   }
 
   /**
-   * The launch handshake (docs/HQDFM-LITE.md §3.2): token, user id and an optional
-   * Gerber directory travel as an argument *array*, never as a shell string, so a
-   * path may contain spaces and Chinese characters. The token is never logged --
-   * only whether one was supplied, and by whom.
+   * The launch handshake (docs/HQDFM-LITE.md §3.2): token, user id, an optional
+   * Gerber directory and the host's theme preference travel as an argument
+   * *array*, never as a shell string, so a path may contain spaces and Chinese
+   * characters. The token is never logged -- only whether one was supplied, and
+   * by whom.
    */
   #launchArguments(): string[] {
     const args: string[] = [];
@@ -676,11 +680,16 @@ export class DemoRuntime {
     if (this.#sessionInput.gerberPath !== null) {
       args.push('--gerber-path', this.#sessionInput.gerberPath);
     }
+    // The host's own theme preference travels with the launch: Electron's
+    // `nativeTheme.shouldUseDarkColors` is the host's answer to "light or dark".
+    // Qt only displays what it received (`--theme light|dark`).
+    const theme: HostTheme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+    args.push('--theme', theme);
     this.log(
       'info',
       'electron',
       `session launch: token=${token === null ? 'absent' : 'provided'} ` +
-        `user=${userId ?? '-'} gerber=${this.#sessionInput.gerberPath ?? '-'}`
+        `user=${userId ?? '-'} gerber=${this.#sessionInput.gerberPath ?? '-'} theme=${theme}`
     );
     return args;
   }
@@ -799,6 +808,11 @@ export class DemoRuntime {
       ok && typeof gerberSourceRaw === 'string' && SOURCES.includes(gerberSourceRaw as SessionSource)
         ? (gerberSourceRaw as SessionSource)
         : this.#session.gerberSource;
+    const themeRaw = event.theme;
+    const theme =
+      typeof themeRaw === 'string' && HOST_THEMES.includes(themeRaw as HostTheme)
+        ? (themeRaw as HostTheme)
+        : this.#session.theme;
 
     const error = ok
       ? null
@@ -810,6 +824,7 @@ export class DemoRuntime {
       tokenProvided: event.tokenProvided === true,
       tokenSource,
       userId: nonEmpty(event.userId),
+      theme,
       gerberPath: ok ? nonEmpty(event.gerberPath) : this.#session.gerberPath,
       gerberSource,
       gerberOk: ok ? event.gerberOk === true : this.#session.gerberOk,

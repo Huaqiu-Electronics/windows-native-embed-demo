@@ -53,6 +53,9 @@ export function SessionBar({
     }
     return `Qt: token ${session.tokenStatus} · ${session.layerCount} layers · ${session.gerberSource}`;
   })();
+  // The theme differs from the verdict: it is the host preference Qt echoed back,
+  // shown here so it can be compared with what Qt's own strip displays.
+  const themeNote = session.theme === 'not-supplied' ? '' : ` · theme ${session.theme}`;
 
   const tone =
     session.error !== null
@@ -68,6 +71,7 @@ export function SessionBar({
   const title = [
     `token: ${session.tokenStatus} (${session.tokenDetail})`,
     session.userId === null ? 'user: —' : `user: ${session.userId}`,
+    `theme: ${session.theme}`,
     session.gerberPath === null ? 'gerber: —' : `gerber: ${session.gerberPath}`,
     session.error === null ? '' : `error: ${session.error}`,
   ]
@@ -117,6 +121,7 @@ export function SessionBar({
 
       <span className={`session__verdict session__verdict--${tone}`} title={title}>
         {verdict}
+        {themeNote}
       </span>
     </div>
   );

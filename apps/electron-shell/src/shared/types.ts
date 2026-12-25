@@ -103,6 +103,13 @@ export type SessionTokenStatus =
 
 export type SessionSource = 'launch' | 'runtime' | 'none';
 
+/**
+ * The host's light/dark theme preference as echoed back by the Qt app. Qt reports
+ * `not-supplied` when the launch carried no `--theme`, and `unknown` when the value
+ * was not `light` or `dark`.
+ */
+export type HostTheme = 'light' | 'dark' | 'unknown' | 'not-supplied';
+
 export interface GerberLayerInfo {
   file: string;
   layer: string;
@@ -116,6 +123,8 @@ export interface SessionInfo {
   tokenProvided: boolean;
   tokenSource: SessionSource;
   userId: string | null;
+  /** Host theme preference echoed by Qt after the launch hand-off. */
+  theme: HostTheme;
   gerberPath: string | null;
   gerberSource: SessionSource;
   gerberOk: boolean;

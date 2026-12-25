@@ -7,7 +7,7 @@
 // with a Win32 screen capture because the embedded window is not part of
 // Chromium's compositor.
 
-import { BrowserWindow, app, screen } from 'electron';
+import { BrowserWindow, app, nativeTheme, screen } from 'electron';
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -124,6 +124,7 @@ export async function runAutotest(
   // real credential: AC-21 asserts that it is *not* reported as valid.
   const sessionToken = 'dsh-e2e-not-a-real-token';
   const sessionUserId = '1001';
+  const expectedTheme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
   const gerberA = path.join(repoRoot, 'tests', 'fixtures', 'gerber-a');
   const gerberB = path.join(repoRoot, 'tests', 'fixtures', 'gerber-b');
   const gerberMissing = path.join(repoRoot, 'tests', 'fixtures', 'no-such-board');
@@ -171,6 +172,7 @@ export async function runAutotest(
         session.tokenSource === 'launch' &&
         session.tokenStatus !== 'valid' &&
         session.userId === sessionUserId &&
+        session.theme === expectedTheme &&
         session.gerberSource === 'launch' &&
         session.gerberOk &&
         session.gerberPath === gerberA &&
@@ -184,6 +186,8 @@ export async function runAutotest(
         tokenSource: session.tokenSource,
         tokenProvided: session.tokenProvided,
         userId: session.userId,
+        theme: session.theme,
+        expectedTheme,
         gerberPath: session.gerberPath,
         gerberSource: session.gerberSource,
         layerCount: session.layerCount,

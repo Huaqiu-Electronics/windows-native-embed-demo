@@ -41,6 +41,10 @@ class MainWindow : public QMainWindow {
   void applyLaunchSession(const QString& token, const QString& userId,
                           const QString& gerberPath);
 
+  // Host theme preference handed over at launch (`--theme light|dark`). This demo
+  // only records and displays what the host said -- the Qt stylesheet stays as is.
+  void setHostTheme(const QString& theme);
+
   // Runtime Gerber switch (HQDFM-LITE §4.3). Returns false and leaves the previously
   // loaded set in place when the new path is unusable; the caller still gets a
   // report describing what was rejected.
@@ -132,8 +136,10 @@ class MainWindow : public QMainWindow {
 
   // One-line session strip, always visible above the fold: the two facts the host
   // needs to see without scrolling are "is my token accepted" and "which Gerber
-  // directory are you actually looking at".
+  // directory are you actually looking at". `themeLabel_` shows the theme
+  // preference the host handed over at launch.
   QLabel* sessionStatusLabel_ = nullptr;
+  QLabel* themeLabel_ = nullptr;
   QLabel* sessionPathLabel_ = nullptr;
   QLabel* sessionMetaLabel_ = nullptr;
 
@@ -141,6 +147,7 @@ class MainWindow : public QMainWindow {
   QLabel* sessionTokenLabel_ = nullptr;
   QLabel* sessionTokenDetailLabel_ = nullptr;
   QLabel* sessionUserLabel_ = nullptr;
+  QLabel* sessionThemeLabel_ = nullptr;
   QLabel* sessionGerberLabel_ = nullptr;
   QLabel* sessionGerberMeta_ = nullptr;
   QListWidget* layerList_ = nullptr;
@@ -154,6 +161,8 @@ class MainWindow : public QMainWindow {
   QString tokenSource_ = QStringLiteral("none");     // launch | runtime | none
   QString tokenStatus_ = QStringLiteral("not-supplied");
   QString tokenDetail_ = QStringLiteral("no token supplied by the host");
+  // Host theme preference: `light` | `dark` | `unknown` | `not-supplied`.
+  QString hostTheme_ = QStringLiteral("not-supplied");
   GerberCatalog gerber_;
   QString gerberSource_ = QStringLiteral("none");    // launch | runtime | none
 

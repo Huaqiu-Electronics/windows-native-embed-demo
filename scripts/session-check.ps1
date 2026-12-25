@@ -100,6 +100,9 @@ $env:DEMO_CONSOLE_LOG = '1'
 $env:DEMO_DSH_TOKEN = $null
 $env:DEMO_DSH_USER_ID = $null
 $env:DEMO_GERBER_PATH = $null
+# Pin the host theme preference so the assertion does not depend on the desktop's
+# current Windows app-theme setting; the shell hands `--theme dark` to Qt.
+$env:DEMO_THEME = 'dark'
 
 $shell = Start-Process -FilePath $electron `
     -ArgumentList 'apps/electron-shell', "--remote-debugging-port=$Port" `
@@ -148,6 +151,8 @@ try {
         @{ gerberPath = $session.gerberPath; source = $session.gerberSource; ok = $session.gerberOk }
     Add-Check "all $expectedA fixture layers were loaded" `
         ($session.layerCount -eq $expectedA) @{ layerCount = $session.layerCount; expected = $expectedA; layers = $session.layers }
+    Add-Check 'the host theme preference was handed over and echoed back by Qt' `
+        ($session.theme -eq 'dark') @{ theme = $session.theme; expected = 'dark' }
 
     Write-Step 'Checking that Qt said the same thing in its own UI'
     $stripLines = @(Select-String -LiteralPath $logPath -Pattern 'ui session strip token=' -ErrorAction SilentlyContinue)
@@ -155,6 +160,8 @@ try {
     Add-Check 'the Qt session strip was updated with the verdict and the directory' `
         ($lastStrip -match [regex]::Escape("ui session strip token=$($session.tokenStatus)") -and
          $lastStrip.Contains($fixtureA)) @{ line = $lastStrip }
+    Add-Check 'the Qt session strip shows the theme it received' `
+        ($lastStrip.Contains('theme=dark')) @{ line = $lastStrip }
 
     Write-Step "Switching to the second fixture without restarting"
     $json = & node $cdp $Port @"
